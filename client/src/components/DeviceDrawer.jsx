@@ -1,6 +1,6 @@
 import { X, Wrench, Zap, Power } from 'lucide-react';
 import { useEscape } from '../hooks.js';
-import { DeviceIcon, StateBadge, JobRing } from '../ui.jsx';
+import { DeviceIcon, StateBadge, LevelBadge, JobRing, minNeed } from '../ui.jsx';
 import { FeedItem } from './Feeds.jsx';
 
 const POLICY_TEXT = {
@@ -29,7 +29,7 @@ export default function DeviceDrawer({ device: d, state, run, onClose }) {
           <div>
             <h2>{d.name}</h2>
             <span className="muted small">{room?.name ?? '—'}</span>
-            <div><StateBadge state={d.state} /></div>
+            <div className="inline tight"><StateBadge state={d.state} /><LevelBadge device={d} /></div>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
         </header>
@@ -37,12 +37,13 @@ export default function DeviceDrawer({ device: d, state, run, onClose }) {
         {d.note && <div className={`reason st-${d.state}`}>{d.note}</div>}
 
         <dl className="facts">
-          <div><dt>Power</dt><dd className="mono">{d.power} W</dd></div>
+          <div><dt>Power</dt><dd className="mono">{d.power} W{d.ecoPower ? <span className="muted small"> · reduced level {d.ecoPower} W (R11)</span> : ''}</dd></div>
+          {d.draw > 0 && <div><dt>Drawing now</dt><dd className="mono">{d.draw} W{d.level === 'ECO' ? ' (reduced level)' : ''}</dd></div>}
           <div><dt>Priority</dt><dd>{d.priority} <span className="muted small">(1 = highest)</span></dd></div>
           <div><dt>Away policy</dt><dd>{d.awayPolicy}<div className="muted small">{POLICY_TEXT[d.awayPolicy]}</div></dd></div>
           <div><dt>Job length</dt><dd>{d.jobMinutes ? `${d.jobMinutes} min` : 'Continuous'}</dd></div>
           {d.remaining != null && <div><dt>Remaining</dt><dd className="mono">{d.remaining} min</dd></div>}
-          {queuePos > 0 && <div><dt>Queue</dt><dd>#{queuePos} — waiting for {d.power - state.available} W more</dd></div>}
+          {queuePos > 0 && <div><dt>Queue</dt><dd>#{queuePos} — waiting for {minNeed(d) - state.available} W more</dd></div>}
         </dl>
 
         <div className="drawer-actions">

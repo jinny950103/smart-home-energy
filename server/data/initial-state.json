@@ -11,7 +11,7 @@
   ],
   "devices": [
     { "id": "fridge", "name": "Refrigerator", "roomId": "kitchen", "type": "fridge", "power": 150, "priority": 1, "awayPolicy": "KEEP", "jobMinutes": null, "state": "RUNNING" },
-    { "id": "ac", "name": "Air conditioner", "roomId": "living", "type": "ac", "power": 2500, "priority": 2, "awayPolicy": "TURN_OFF", "jobMinutes": null },
+    { "id": "ac", "name": "Air conditioner", "roomId": "living", "type": "ac", "power": 2500, "ecoPower": 1500, "priority": 2, "awayPolicy": "TURN_OFF", "jobMinutes": null },
     { "id": "light-living", "name": "Light (living room)", "roomId": "living", "type": "light", "power": 100, "priority": 2, "awayPolicy": "TURN_OFF", "jobMinutes": null },
     { "id": "light-bedroom", "name": "Light (bedroom)", "roomId": "bedroom", "type": "light", "power": 100, "priority": 2, "awayPolicy": "TURN_OFF", "jobMinutes": null },
     { "id": "washer", "name": "Washing machine", "roomId": "bathroom", "type": "washer", "power": 500, "priority": 3, "awayPolicy": "FINISH_THEN_OFF", "jobMinutes": 30 },

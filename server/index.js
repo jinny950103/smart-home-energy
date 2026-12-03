@@ -94,6 +94,8 @@ app.post('/api/sim/clock', handle((req) => {
 app.post('/api/sim/skip', handle((req) => engine.skip(req.body?.minutes ?? 10)));
 app.post('/api/sim/temperature', handle((req) => engine.setTemperature(req.body ?? {})));
 app.post('/api/sim/power-limit', handle((req) => engine.setPowerLimit(req.body?.limit)));
+app.post('/api/sim/demand', handle((req) => engine.startDemandResponse(req.body ?? {})));
+app.delete('/api/sim/demand', handle(() => engine.endDemandResponse()));
 app.post('/api/sim/devices/:id/fault', handle((req) => engine.injectFault(req.params.id)));
 app.post('/api/sim/devices/:id/repair', handle((req) => engine.repair(req.params.id)));
 

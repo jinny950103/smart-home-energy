@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   RotateCcw, Sun, DoorOpen, ShowerHead, Snowflake, Flame, AirVent, Siren, FlaskConical,
-  Clock, Thermometer, Zap, Wrench, Check, FastForward, Gauge, CalendarClock,
+  Clock, Thermometer, Zap, Wrench, Check, FastForward, Gauge, CalendarClock, Leaf, Factory, CircleStop,
 } from 'lucide-react';
 import SelfCheck from '../components/SelfCheck.jsx';
 import { getJSON } from '../api.js';
 import { ClockControls } from '../components/TopBar.jsx';
 import { QueuePanel, ActivityFeed } from '../components/Feeds.jsx';
 import ModeCard from '../components/ModeCard.jsx';
-import { DeviceIcon, StateBadge, Switch } from '../ui.jsx';
+import { DeviceIcon, StateBadge, LevelBadge, Switch, shownWatts } from '../ui.jsx';
 
 const SCENARIO_ICON = {
   'morning-departure': DoorOpen,
@@ -19,10 +19,12 @@ const SCENARIO_ICON = {
   'ac-failure': AirVent,
   'fridge-failure': Siren,
   'scheduled-ac': CalendarClock,
+  'reduced-level': Leaf,
+  'demand-response': Factory,
 };
 
 // Range slider that sends its value when released, not on every pixel.
-function Slider({ value, min, max, step, onCommit, format, marks = [] }) {
+function Slider({ value, min, max, step, onCommit, format, marks = [], disabled = false }) {
   const [v, setV] = useState(value);
   const dragging = useRef(false);
   useEffect(() => {
@@ -43,6 +45,7 @@ function Slider({ value, min, max, step, onCommit, format, marks = [] }) {
           max={max}
           step={step}
           value={v}
+          disabled={disabled}
           style={{ '--pct': `${pct}%` }}
           onChange={(e) => {
             dragging.current = true;
@@ -118,6 +121,57 @@ function SkipBox({ run }) {
   );
 }
 
+function DemandCard({ state, run }) {
+  const [cap, setCap] = useState(2000);
+  const [minutes, setMinutes] = useState(30);
+  const d = state.demand;
+  return (
+    <section className={`card demand-card ${d ? 'active' : ''}`}>
+      <header className="card-head">
+        <span className="card-title"><Factory size={16} /> Demand response event (R12)</span>
+        {d ? <span className="pill pill-warn">Active · {d.remaining} min left</span> : <span className="pill">Idle</span>}
+      </header>
+      {d ? (
+        <>
+          <p className="demand-now">
+            The utility asks to stay under <b className="mono">{d.cap.toLocaleString()} W</b> until <b className="mono">{d.untilTime}</b>.
+            Normal limit <span className="mono">{d.baseLimit.toLocaleString()} W</span> returns automatically.
+          </p>
+          <div className="bar thin"><div className="bar-fill amber" style={{ width: `${100 - (d.remaining / d.minutes) * 100}%` }} /></div>
+          <div className="inline">
+            <button className="btn danger sm" onClick={() => run('DELETE', '/api/sim/demand', null, 'Demand response ended')}>
+              <CircleStop size={14} /> End now
+            </button>
+          </div>
+        </>
+      ) : (
+        <form
+          className="inline"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run('POST', '/api/sim/demand', { cap: Number(cap), minutes: Number(minutes) }, 'Demand response started');
+          }}
+        >
+          <span className="muted small">Cap</span>
+          {[1500, 2000, 3000].map((x) => (
+            <button type="button" key={x} className={`chip ${Number(cap) === x ? 'on' : ''}`} onClick={() => setCap(x)}>{x.toLocaleString()} W</button>
+          ))}
+          <input className="narrow" type="number" min={r(state).MIN_POWER_LIMIT} step="100" value={cap} onChange={(e) => setCap(e.target.value)} aria-label="Cap (W)" />
+          <span className="muted small">for</span>
+          <input className="narrow" type="number" min="1" max={r(state).MAX_DEMAND_MINUTES} value={minutes} onChange={(e) => setMinutes(e.target.value)} aria-label="Minutes" />
+          <span className="muted small">min</span>
+          <button className="btn primary sm" type="submit"><Factory size={14} /> Start</button>
+        </form>
+      )}
+      <p className="muted small">
+        The limit drops to the cap: devices with a reduced level switch to it first (R11), then the lowest-priority devices pause (R4). Manual limit
+        changes are blocked until the event ends; then the normal limit returns and paused devices resume.
+      </p>
+    </section>
+  );
+}
+const r = (state) => state.rules;
+
 function DeviceMatrix({ state, run, onSelect }) {
   return (
     <section className="card">
@@ -140,8 +194,8 @@ function DeviceMatrix({ state, run, onSelect }) {
                       {d.name}
                     </button>
                   </td>
-                  <td className="mono">{d.power} W</td>
-                  <td><StateBadge state={d.state} /></td>
+                  <td className="mono">{shownWatts(d)} W</td>
+                  <td><span className="inline tight"><StateBadge state={d.state} /><LevelBadge device={d} /></span></td>
                   <td className="mono">{d.remaining != null ? `${d.remaining} min` : <span className="muted">—</span>}</td>
                   <td>
                     <Switch
@@ -234,19 +288,25 @@ export default function TestingPage({ state, run, onSelect }) {
               max={10000}
               step={100}
               marks={[state.usage]}
+              disabled={!!state.demand}
               format={(v) => `${Number(v).toLocaleString()} W`}
               onCommit={(v) => run('POST', '/api/sim/power-limit', { limit: v })}
             />
             <div className="inline">
               {[2000, 3000, 5000, 8000].map((x) => (
-                <button key={x} className={`chip ${state.powerLimit === x ? 'on' : ''}`} onClick={() => run('POST', '/api/sim/power-limit', { limit: x })}>
+                <button key={x} disabled={!!state.demand} className={`chip ${state.powerLimit === x ? 'on' : ''}`} onClick={() => run('POST', '/api/sim/power-limit', { limit: x })}>
                   {x.toLocaleString()} W
                 </button>
               ))}
             </div>
-            <p className="muted small">Lowering the limit below current usage pauses the lowest-priority devices into the waiting queue.</p>
+            <p className="muted small">
+              {state.demand
+                ? 'Locked while the demand response event is active (R12).'
+                : 'Lowering the limit below current usage first switches devices with a reduced level to it (R11), then pauses the lowest-priority devices into the waiting queue.'}
+            </p>
           </section>
 
+          <DemandCard state={state} run={run} />
           <ModeCard state={state} run={run} />
           <DeviceMatrix state={state} run={run} onSelect={onSelect} />
         </div>

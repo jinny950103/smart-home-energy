@@ -3,7 +3,7 @@
 Smart Home Energy & Comfort Automation System — Group 16 final project.
 
 - Frontend: React (Vite) + lucide-react icons, polls the backend once per second
-- Backend: Node.js + Express; simulation clock, rule engine (R1–R10) and REST API
+- Backend: Node.js + Express; simulation clock, rule engine (R1–R12) and REST API
 - Data: in memory, loaded from `server/data/initial-state.json`; **Reset** reloads it
 
 ## How to run
@@ -40,9 +40,10 @@ Mode HOME, simulated time 08:00, indoor 26 °C, outdoor 30 °C, power limit 5000
 | Page | What it shows |
 |---|---|
 | Dashboard | Mode flow with Leave / Return / Arrived, live power gauge with per-device breakdown, climate with fan thresholds, return-plan timeline, **power-over-time chart** (limit, 80% line, event markers, hover for details), rooms with device tiles (toggle switch, animated state, job progress ring), waiting queue, upcoming schedules, live activity |
-| Rooms & Devices | Create / rename / delete rooms; create / edit / delete devices (power, priority, away policy, job length); **schedules** (device, time, turn on/off, enable/disable, last result) |
-| Event Log | Every state change, decision and reason; filter by type, warnings only, search |
-| Testing Panel | **Self-check** (runs all Testing Guide scenarios T1–T21 and shows expected vs actual; "Load in live system" per scenario), reset, 8 preset scenarios, clock control and skip, temperature and power-limit sliders, mode buttons, on/off and fault/repair for every device, live queue and activity |
+| Rooms & Devices | Create / rename / delete rooms; create / edit / delete devices (power, reduced power, priority, away policy, job length); **schedules** (device, time, turn on/off, enable/disable, last result) |
+| Event Log | Every state change, decision and reason; filter by type, warnings only, search; export CSV |
+| Rules | Every behaviour rule R1–R12 (when / then), which ones are acting right now, and the scenarios that verify each |
+| Testing Panel | **Self-check** (runs all Testing Guide scenarios T1–T23 and shows expected vs actual; "Load in live system" per scenario), reset, 10 preset scenarios, **demand response event**, clock control and skip, temperature and power-limit sliders, mode buttons, on/off and fault/repair for every device, live queue and activity |
 
 Click any device to open its detail drawer (reason for its current state, settings, history, fault/repair).
 Warnings (high power, faults, load shedding) also pop up as notifications.
@@ -54,11 +55,11 @@ Design decisions not fixed by the proposal are listed in [`docs/design-decisions
 ```
 server/
   engine.js                 rule engine (pure, no timers) — all behaviour rules live here
-  checks.js                 Testing Guide scenarios T1–T21 as executable self-checks
+  checks.js                 Testing Guide scenarios T1–T23 as executable self-checks
   scenarios.js              preset scenarios for the testing panel
   index.js                  Express REST API + simulation clock
   data/initial-state.json   rooms, devices and starting values
-  test/engine.test.js       automated tests (R1–R10, every self-check must pass)
+  test/engine.test.js       automated tests (R1–R12, every self-check must pass)
 client/src/
   App.jsx                   layout, polling, notifications, device drawer
   pages/                    Dashboard, ConfigPage, EventLogPage, TestingPage
@@ -88,6 +89,8 @@ docs/design-decisions.md    final decisions for the specification
 | POST `/api/sim/skip` | `{ "minutes" }` | Skip forward |
 | POST `/api/sim/temperature` | `{ "indoor"?, "outdoor"? }` | Set temperatures |
 | POST `/api/sim/power-limit` | `{ "limit" }` | Change the power limit |
+| POST `/api/sim/demand` | `{ "cap", "minutes" }` | Start a demand response event (R12) |
+| DELETE `/api/sim/demand` | | End it now |
 | POST `/api/sim/devices/:id/fault` · `/repair` | | Inject / repair a fault (R6) |
 
 Rejected requests return HTTP 400 with `{ "error": "<reason>" }`; the reason is shown on the page and written to the event log.

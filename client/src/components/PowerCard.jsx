@@ -38,7 +38,7 @@ function Gauge({ usage, limit, ratio }) {
 }
 
 export default function PowerCard({ state, onSelect }) {
-  const powered = state.devices.filter(isOn).sort((a, b) => b.power - a.power);
+  const powered = state.devices.filter(isOn).sort((a, b) => b.draw - a.draw);
   const pct = Math.round((state.usage / state.powerLimit) * 100);
   return (
     <section className="card power-card">
@@ -52,8 +52,8 @@ export default function PowerCard({ state, onSelect }) {
           <button
             key={d.id}
             className="stack-seg"
-            style={{ width: `${(d.power / state.powerLimit) * 100}%`, background: deviceColor(state.devices, d.id) }}
-            title={`${d.name}: ${d.power} W`}
+            style={{ width: `${(d.draw / state.powerLimit) * 100}%`, background: deviceColor(state.devices, d.id) }}
+            title={`${d.name}: ${d.draw} W${d.level === 'ECO' ? ' (reduced level)' : ''}`}
             onClick={() => onSelect(d.id)}
           />
         ))}
@@ -64,7 +64,7 @@ export default function PowerCard({ state, onSelect }) {
           <li key={d.id} onClick={() => onSelect(d.id)}>
             <i style={{ background: deviceColor(state.devices, d.id) }} />
             <span>{d.name}</span>
-            <span className="mono">{d.power} W</span>
+            <span className="mono">{d.draw} W</span>
           </li>
         ))}
         {!powered.length && <li className="muted">Nothing is using power.</li>}

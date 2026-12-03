@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Activity, House, Wrench, CalendarClock, Car, ListOrdered } from 'lucide-react';
+import { Activity, House, Wrench, CalendarClock, Car, ListOrdered, Factory } from 'lucide-react';
 
 const WINDOWS = [60, 120, 240];
 const H = 230;
@@ -17,6 +17,7 @@ const EVENT_KIND = [
   [(l) => l.type === 'SCHEDULE' && l.decision !== 'Schedule skipped', 'schedule', CalendarClock],
   [(l) => l.type === 'PLAN' && l.decision.startsWith('Return plan started'), 'plan', Car],
   [(l) => l.type === 'QUEUE' && l.reason.startsWith('Load shedding'), 'shed', ListOrdered],
+  [(l) => l.type === 'DEMAND', 'demand', Factory],
 ];
 function eventKind(l) {
   const hit = EVENT_KIND.find(([test]) => test(l));
@@ -92,6 +93,10 @@ export default function PowerHistory({ state }) {
   }, [state.log, x0, now]);
 
   const last = points[points.length - 1];
+  // Right-hand labels for the two reference lines; keep them at least 13 px apart.
+  const curLimit = last?.limit ?? state.powerLimit;
+  const labelY = { limit: y(curLimit) + 4, warn: y(curLimit * state.rules.WARNING_RATIO) + 4 };
+  if (labelY.warn - labelY.limit < 13) labelY.warn = labelY.limit + 13;
   const peak = points.reduce((m, p) => Math.max(m, p.usage), 0);
 
   const onMove = (e) => {
@@ -152,8 +157,8 @@ export default function PowerHistory({ state }) {
           <path d={usageLine} className="h-usage" />
 
           {last && <circle cx={x(now)} cy={y(last.usage)} r={4} className="h-now" />}
-          <text x={PAD.left + iw + 6} y={y(points[points.length - 1]?.limit ?? state.powerLimit) + 4} className="h-ref-label limit">Limit</text>
-          <text x={PAD.left + iw + 6} y={y((points[points.length - 1]?.limit ?? state.powerLimit) * state.rules.WARNING_RATIO) + 4} className="h-ref-label warn">80%</text>
+          <text x={PAD.left + iw + 6} y={labelY.limit} className="h-ref-label limit">Limit</text>
+          <text x={PAD.left + iw + 6} y={labelY.warn} className="h-ref-label warn">80%</text>
 
           {events.map((ev) => (
             <circle key={`d${ev.id}`} cx={x(ev.minute)} cy={PAD.top + ih} r={4} className={`h-event-dot ev-${ev.kind}`} />
@@ -187,6 +192,7 @@ export default function PowerHistory({ state }) {
         <span><i className="dot ev-schedule" /> Schedule</span>
         <span><i className="dot ev-fault" /> Fault</span>
         <span><i className="dot ev-shed" /> Load shedding</span>
+        <span><i className="dot ev-demand" /> Demand response</span>
       </div>
     </section>
   );

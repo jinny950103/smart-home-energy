@@ -2,7 +2,7 @@ import {
   Refrigerator, AirVent, Lightbulb, WashingMachine, Flame, Fan, Plug,
   Sofa, Bed, CookingPot, Bath, DoorClosed,
   House, DoorOpen, Car, Zap, ListOrdered, Wrench, Thermometer, Settings,
-  TriangleAlert, ScrollText, Sparkles, X, CalendarClock,
+  TriangleAlert, ScrollText, Sparkles, X, CalendarClock, Gauge,
 } from 'lucide-react';
 import { useEscape } from './hooks.js';
 
@@ -47,6 +47,7 @@ export const LOG_META = {
   FAULT: { Icon: Wrench, label: 'Fault' },
   ENV: { Icon: Thermometer, label: 'Environment' },
   SCHEDULE: { Icon: CalendarClock, label: 'Schedule' },
+  DEMAND: { Icon: Gauge, label: 'Demand response' },
   CONFIG: { Icon: Settings, label: 'Config' },
   REJECTED: { Icon: TriangleAlert, label: 'Rejected' },
   SYSTEM: { Icon: ScrollText, label: 'System' },
@@ -67,6 +68,16 @@ export const STATE_LABEL = {
 export function StateBadge({ state }) {
   return <span className={`badge st-${state}`}>{STATE_LABEL[state]}</span>;
 }
+
+// R11: shown next to the state when a device runs at its reduced level.
+export function LevelBadge({ device: d }) {
+  if (d.level !== 'ECO' || !(d.state === 'RUNNING' || d.state === 'FINISHING')) return null;
+  return <span className="badge lvl-eco" title={`Reduced level: ${d.ecoPower} W instead of ${d.power} W (R11)`}>Eco</span>;
+}
+
+// Watts a device draws now (reduced level counts), or its full power when off.
+export const shownWatts = (d) => (d.draw ? d.draw : d.power);
+export const minNeed = (d) => d.ecoPower ?? d.power;
 
 export const isOn = (d) => d.state === 'RUNNING' || d.state === 'FINISHING';
 

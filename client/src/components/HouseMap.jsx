@@ -1,4 +1,4 @@
-import { DeviceIcon, RoomIcon, StateBadge, Switch, JobRing, isOn } from '../ui.jsx';
+import { DeviceIcon, RoomIcon, StateBadge, LevelBadge, Switch, JobRing, isOn, shownWatts } from '../ui.jsx';
 
 export function DeviceTile({ device: d, queuePos, run, onSelect }) {
   const checked = d.state === 'RUNNING' || d.state === 'FINISHING' || d.state === 'WAITING';
@@ -20,8 +20,9 @@ export function DeviceTile({ device: d, queuePos, run, onSelect }) {
       <div className="tile-body">
         <div className="tile-name">{d.name}</div>
         <div className="tile-meta">
-          <span className={isOn(d) ? 'watts on' : 'watts'}>{d.power} W</span>
+          <span className={isOn(d) ? 'watts on' : 'watts'}>{shownWatts(d)} W</span>
           <StateBadge state={d.state} />
+          <LevelBadge device={d} />
           {d.remaining != null && <span className="mono muted">{d.remaining}m</span>}
         </div>
       </div>
@@ -41,7 +42,7 @@ export default function HouseMap({ state, run, onSelect }) {
     <div className="house">
       {state.rooms.map((room) => {
         const devices = state.devices.filter((d) => d.roomId === room.id);
-        const watts = devices.filter(isOn).reduce((s, d) => s + d.power, 0);
+        const watts = devices.reduce((s, d) => s + (d.draw ?? 0), 0);
         const active = devices.some((d) => d.state !== 'OFF');
         return (
           <section key={room.id} className={`room ${active ? 'active' : ''}`}>

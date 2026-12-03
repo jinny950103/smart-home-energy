@@ -244,16 +244,20 @@ test('room deletion requires an empty room', () => {
   e.deleteRoom(r.id);
 });
 
-test('lowering the power limit sheds lowest-priority devices', () => {
+test('lowering the power limit: reduce (R11) before shedding lowest priority', () => {
   const e = fresh();
   e.turnOn('ac'); // p2
   e.turnOn('washer'); // p3 -> 3150
   e.setPowerLimit(3000);
+  assert.equal(e.device('ac').level, 'ECO');
+  assert.equal(st(e, 'washer'), 'RUNNING');
+  e.setPowerLimit(2000);
   assert.equal(st(e, 'washer'), 'WAITING');
   assert.equal(st(e, 'ac'), 'RUNNING');
   e.setPowerLimit(5000);
   assert.equal(st(e, 'washer'), 'RUNNING');
   assert.equal(e.device('washer').remaining, 30);
+  assert.equal(e.device('ac').level, 'FULL');
 });
 
 test('usage never exceeds the limit across scenarios', () => {
@@ -349,4 +353,59 @@ test('power history: one point per simulated minute, trimmed to the window', () 
   assert.ok(e.history.every((h) => h.usage <= h.limit));
   e.reset();
   assert.equal(e.history.length, 1);
+});
+
+test('R11 reduced level: no upgrade while something waits; AC at ECO cools slower', () => {
+  const e = fresh();
+  e.setPowerLimit(3000);
+  e.turnOn('washer'); // 650
+  e.turnOn('ac'); // ECO 1500 -> 2150
+  assert.equal(e.device('ac').level, 'ECO');
+  e.turnOn('light-living'); // 2250
+  e.turnOn('light-bedroom'); // 2350
+  e.addDevice({ name: 'Kettle', roomId: 'kitchen', power: 1000, priority: 1, awayPolicy: 'TURN_OFF' });
+  const kettle = e.devices.find((d) => d.name === 'Kettle');
+  e.turnOn(kettle.id); // needs 1000, 650 free -> waits
+  assert.equal(kettle.state, 'WAITING');
+  e.turnOff('light-living'); // 750 free: kettle still waits, AC must not upgrade
+  assert.equal(e.device('ac').level, 'ECO');
+  e.turnOff('washer'); // 1250 free -> kettle starts (250 left), AC stays ECO
+  assert.equal(kettle.state, 'RUNNING');
+  assert.equal(e.device('ac').level, 'ECO');
+  assert.ok(e.usage() <= e.powerLimit);
+  e.setTemperature({ indoor: 30 });
+  e.skip(10);
+  assert.equal(e.indoorTemp, 29.5, 'ECO cools 0.5 °C per 10 min');
+});
+
+test('R11 validation: reduced power must be lower than full and is locked while on', () => {
+  const e = fresh();
+  assert.throws(() => e.addDevice({ name: 'X', roomId: 'kitchen', power: 500, ecoPower: 500, priority: 3, awayPolicy: 'TURN_OFF' }), /lower than full/);
+  e.turnOn('ac');
+  assert.throws(() => e.updateDevice('ac', { ecoPower: 1000 }), /Turn the device off/);
+  e.turnOff('ac');
+  e.updateDevice('ac', { ecoPower: null });
+  e.setPowerLimit(3000);
+  e.turnOn('washer');
+  e.turnOn('ac');
+  assert.equal(st(e, 'ac'), 'WAITING', 'without a reduced level the AC waits');
+});
+
+test('R12 demand response: validation, early end, removal of too-big waiting devices', () => {
+  const e = fresh();
+  assert.throws(() => e.startDemandResponse({ cap: 6000, minutes: 30 }), /below the current limit/);
+  assert.throws(() => e.startDemandResponse({ cap: 3000, minutes: 0 }), /Duration/);
+  e.turnOn('ac');
+  e.turnOn('water-heater'); // waits (needs 4000)
+  e.startDemandResponse({ cap: 3000, minutes: 60 });
+  assert.equal(st(e, 'water-heater'), 'OFF', '4000 W alone exceeds the 3000 W cap');
+  assert.throws(() => e.startDemandResponse({ cap: 2000, minutes: 10 }), /already active/);
+  e.endDemandResponse();
+  assert.equal(e.powerLimit, 5000);
+  assert.equal(e.demand, null);
+  assert.throws(() => e.endDemandResponse(), /No demand response/);
+  for (let i = 0; i < 100; i++) {
+    e.tick();
+    assert.ok(e.usage() <= e.powerLimit);
+  }
 });

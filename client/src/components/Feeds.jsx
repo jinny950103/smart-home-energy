@@ -1,5 +1,5 @@
 import { ListOrdered, Activity } from 'lucide-react';
-import { DeviceIcon, LogIcon } from '../ui.jsx';
+import { DeviceIcon, LogIcon, minNeed } from '../ui.jsx';
 
 export function QueuePanel({ state, onSelect }) {
   const byId = Object.fromEntries(state.devices.map((d) => [d.id, d]));
@@ -15,7 +15,8 @@ export function QueuePanel({ state, onSelect }) {
         <ol className="queue">
           {state.queue.map((id, i) => {
             const d = byId[id];
-            const short = d.power - state.available;
+            const need = minNeed(d);
+            const short = need - state.available;
             return (
               <li key={id} onClick={() => onSelect(id)}>
                 <span className="queue-num">{i + 1}</span>
@@ -23,10 +24,10 @@ export function QueuePanel({ state, onSelect }) {
                 <div className="queue-info">
                   <strong>{d.name}</strong>
                   <span className="muted small">
-                    needs {d.power} W · P{d.priority} · {short > 0 ? `${short} W short` : 'fits now'}
+                    needs {need} W{d.ecoPower ? ' (eco)' : ''} · P{d.priority} · {short > 0 ? `${short} W short` : 'fits now'}
                   </span>
                   <div className="bar thin">
-                    <div className="bar-fill amber" style={{ width: `${Math.min(100, (Math.max(0, state.available) / d.power) * 100)}%` }} />
+                    <div className="bar-fill amber" style={{ width: `${Math.min(100, (Math.max(0, state.available) / need) * 100)}%` }} />
                   </div>
                 </div>
               </li>

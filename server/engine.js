@@ -15,6 +15,7 @@ export const RULES = {
   DRIFT_STEP: 0.5, // no cooling: indoor moves 0.5 °C toward outdoor
   FAN_COOL_STEP: 0.5, // fan running: indoor drops 0.5 °C
   AC_COOL_STEP: 1.0, // AC running: indoor drops 1.0 °C toward the AC target
+  AC_ECO_COOL_STEP: 0.5, // AC at reduced level (R11): indoor drops 0.5 °C
   AC_TARGET: 24,
   SHOWER_MINUTES: 20, // R5
   COOL_MINUTES: 15, // R5
@@ -24,11 +25,15 @@ export const RULES = {
   LOG_LIMIT: 500,
   HISTORY_MINUTES: 240, // power history kept for the chart (simulated minutes)
   MAX_SCHEDULES: 30,
+  MAX_DEMAND_MINUTES: 240, // R12
 };
 
 export class RuleError extends Error {}
 
 const isPowered = (d) => d.state === 'RUNNING' || d.state === 'FINISHING';
+// R11: a device running at its reduced level draws ecoPower instead of power.
+const draw = (d) => (isPowered(d) ? (d.level === 'ECO' ? d.ecoPower : d.power) : 0);
+const minNeed = (d) => d.ecoPower ?? d.power;
 const round1 = (x) => Math.round(x * 10) / 10;
 
 export function formatTime(minute) {
@@ -63,6 +68,7 @@ export class HomeEngine {
     this.log = [];
     this.highPower = false;
     this.returnPlan = null;
+    this.demand = null;
     this.rooms = s.rooms.map((r) => ({ id: r.id, name: r.name }));
     this.devices = s.devices.map((d) => this.#makeDevice(d));
     for (const d of this.devices) {
@@ -86,6 +92,8 @@ export class HomeEngine {
       priority: d.priority ?? 3,
       awayPolicy: d.awayPolicy ?? 'TURN_OFF',
       jobMinutes: d.jobMinutes ?? null,
+      ecoPower: d.ecoPower ?? null,
+      level: d.state === 'RUNNING' ? 'FULL' : null,
       state: d.state ?? 'OFF',
       remaining: null,
       jobTotal: null,
@@ -99,7 +107,7 @@ export class HomeEngine {
   // ───────────────────────── queries ─────────────────────────
 
   usage() {
-    return this.devices.filter(isPowered).reduce((sum, d) => sum + d.power, 0);
+    return this.devices.reduce((sum, d) => sum + draw(d), 0);
   }
 
   available() {
@@ -147,6 +155,12 @@ export class HomeEngine {
         message: `High power usage: ${usage} W of ${this.powerLimit} W (≥ ${RULES.WARNING_RATIO * 100}%)`,
       });
     }
+    if (this.demand) {
+      warnings.push({
+        level: 'WARNING',
+        message: `Demand response: the utility asks to stay under ${this.demand.cap} W until ${formatTime(this.demand.until)} (${this.demand.until - this.minute} min left)`,
+      });
+    }
     for (const d of this.devices.filter((x) => x.state === 'FAULT')) {
       warnings.push(
         d.type === 'fridge'
@@ -167,7 +181,8 @@ export class HomeEngine {
       indoorTemp: this.indoorTemp,
       outdoorTemp: this.outdoorTemp,
       rooms: this.rooms.map((r) => ({ ...r, deviceCount: this.devices.filter((d) => d.roomId === r.id).length })),
-      devices: this.devices.map((d) => ({ ...d, roomName: roomName(d.roomId) })),
+      devices: this.devices.map((d) => ({ ...d, draw: draw(d), roomName: roomName(d.roomId) })),
+      demand: this.demand ? { ...this.demand, untilTime: formatTime(this.demand.until), remaining: this.demand.until - this.minute } : null,
       queue: this.queueOrder().map((d) => d.id),
       warnings,
       returnPlan: this.returnPlan ? { ...this.returnPlan } : null,
@@ -206,19 +221,21 @@ export class HomeEngine {
     return new RuleError(reason);
   }
 
-  #start(d, job, reason) {
+  #start(d, job, reason, level = 'FULL') {
     d.state = 'RUNNING';
+    d.level = level;
     d.remaining = job ?? null;
     d.jobTotal = job ?? null;
     d.queuedSeq = null;
     d.waitJob = null;
     d.startedSeq = ++this.seq;
     d.note = reason;
-    this.#log('DEVICE', { device: d, decision: 'Started', reason });
+    this.#log('DEVICE', { device: d, decision: level === 'ECO' ? 'Started at reduced level' : 'Started', reason });
   }
 
   #enqueue(d, job, reason) {
     d.state = 'WAITING';
+    d.level = null;
     d.remaining = null;
     d.jobTotal = job ?? null;
     d.queuedSeq = ++this.seq;
@@ -230,6 +247,7 @@ export class HomeEngine {
   #setOff(d, reason, { type = 'DEVICE', decision = 'Turned off', level = 'INFO' } = {}) {
     const released = isPowered(d);
     d.state = 'OFF';
+    d.level = null;
     d.remaining = null;
     d.jobTotal = null;
     d.queuedSeq = null;
@@ -243,17 +261,26 @@ export class HomeEngine {
   #request(d, { job = d.jobMinutes, reason = 'User turned it on' } = {}) {
     if (d.state === 'FAULT') throw this.#reject(`${d.name} is in FAULT; repair it before turning it on`, d);
     if (d.state !== 'OFF') return d.state;
-    if (d.power > this.powerLimit) {
-      throw this.#reject(
-        `${d.name} needs ${d.power} W, which alone exceeds the household limit of ${this.powerLimit} W; it is not queued`,
-        d,
-      );
+    if (minNeed(d) > this.powerLimit) {
+      throw this.#reject(this.#tooBig(d), d);
     }
+    return this.#place(d, job, reason);
+  }
+
+  #tooBig(d) {
+    return `${d.name} needs ${minNeed(d)} W${d.ecoPower ? ' even at its reduced level' : ''}, which alone exceeds the household limit of ${this.powerLimit} W; it is not queued`;
+  }
+
+  // R4 + R11: start at full power if it fits, else at the reduced level if the device has one and that fits, else wait.
+  #place(d, job, reason) {
     const avail = this.available();
     if (d.power <= avail) {
       this.#start(d, job, `${reason}; ${d.power} W fits (${avail} W available)`);
+    } else if (d.ecoPower && d.ecoPower <= avail) {
+      this.#start(d, job, `${reason}; R11: full ${d.power} W does not fit (${avail} W available), runs at reduced level ${d.ecoPower} W`, 'ECO');
     } else {
-      this.#enqueue(d, job, `Not enough power: needs ${d.power} W, only ${avail} W available`);
+      const eco = d.ecoPower ? ` (${d.ecoPower} W at reduced level)` : '';
+      this.#enqueue(d, job, `${reason.startsWith('R10') ? `${reason}: ` : ''}Not enough power: needs ${d.power} W${eco}, only ${avail} W available`);
     }
     return d.state;
   }
@@ -266,6 +293,22 @@ export class HomeEngine {
       const avail = this.available();
       if (d.power <= avail) {
         this.#start(d, d.waitJob, `Power released; started from the waiting queue (${avail} W available)`);
+      } else if (d.ecoPower && d.ecoPower <= avail) {
+        this.#start(d, d.waitJob, `Power released; started from the waiting queue at reduced level ${d.ecoPower} W (${avail} W available, full needs ${d.power} W)`, 'ECO');
+      }
+    }
+    // R11: once nothing is waiting, devices at reduced level go back to full power when the extra power fits.
+    if (this.devices.some((d) => d.state === 'WAITING')) return;
+    const reduced = this.devices
+      .filter((d) => isPowered(d) && d.level === 'ECO')
+      .sort((a, b) => a.priority - b.priority || a.startedSeq - b.startedSeq);
+    for (const d of reduced) {
+      const extra = d.power - d.ecoPower;
+      const avail = this.available();
+      if (extra <= avail) {
+        d.level = 'FULL';
+        d.note = `R11: back to full power (${extra} W more fits, ${avail} W available)`;
+        this.#log('DEVICE', { device: d, decision: 'Back to full power', reason: d.note });
       }
     }
   }
@@ -335,11 +378,13 @@ export class HomeEngine {
   }
 
   #updateTemperature() {
-    const acOn = this.devices.some((d) => d.type === 'ac' && isPowered(d));
+    const acs = this.devices.filter((d) => d.type === 'ac' && isPowered(d));
+    const acOn = acs.length > 0;
+    const acStep = acs.some((d) => d.level !== 'ECO') ? RULES.AC_COOL_STEP : RULES.AC_ECO_COOL_STEP;
     const fanOn = this.devices.some((d) => d.type === 'fan' && isPowered(d));
     let t = this.indoorTemp;
     if (acOn) {
-      if (t > RULES.AC_TARGET) t = Math.max(RULES.AC_TARGET, t - RULES.AC_COOL_STEP);
+      if (t > RULES.AC_TARGET) t = Math.max(RULES.AC_TARGET, t - acStep);
     } else if (fanOn) {
       t -= RULES.FAN_COOL_STEP;
     } else if (t < this.outdoorTemp) {
@@ -432,6 +477,7 @@ export class HomeEngine {
         }
         this.#planOnJobFinished(d);
       }
+      if (this.demand && this.minute >= this.demand.until) this.#endDemand('the event time is over');
       this.#runSchedules();
       if (this.minute % RULES.TEMP_STEP_MINUTES === 0) this.#updateTemperature();
       this.#evaluateFans();
@@ -624,6 +670,7 @@ export class HomeEngine {
       const was = d.state;
       const released = isPowered(d);
       d.state = 'FAULT';
+      d.level = null;
       d.remaining = null;
       d.jobTotal = null;
       d.queuedSeq = null;
@@ -681,31 +728,84 @@ export class HomeEngine {
       if (!Number.isInteger(n) || n < RULES.MIN_POWER_LIMIT || n > RULES.MAX_POWER_LIMIT) {
         throw new RuleError(`Power limit must be an integer between ${RULES.MIN_POWER_LIMIT} and ${RULES.MAX_POWER_LIMIT} W`);
       }
-      const prev = this.powerLimit;
-      this.powerLimit = n;
-      this.#log('POWER', { decision: `Power limit ${prev} W → ${n} W`, reason: 'Testing panel' });
-      this.#deferQueue = true;
-      try {
-        // Load shedding: pause the lowest-priority, most recently started devices until usage fits.
-        while (this.usage() > this.powerLimit) {
-          const victim = this.devices
-            .filter(isPowered)
-            .sort((a, b) => b.priority - a.priority || b.startedSeq - a.startedSeq)[0];
-          const job = victim.remaining;
-          victim.state = 'RUNNING'; // FINISHING devices lose that status when paused
-          this.#enqueue(victim, job, `Load shedding: power limit lowered to ${n} W; paused (priority ${victim.priority})`);
-        }
-        for (const d of this.devices.filter((x) => x.state === 'WAITING' && x.power > this.powerLimit)) {
-          this.#setOff(d, `Removed from queue: ${d.power} W alone exceeds the new limit of ${n} W`, {
-            decision: 'Removed from queue',
-            level: 'WARNING',
-          });
-        }
-      } finally {
-        this.#deferQueue = false;
-      }
-      this.#processQueue();
+      if (this.demand) throw this.#reject(`A demand response event is active (cap ${this.demand.cap} W); end it before changing the limit`);
+      this.#applyLimit(n, 'Testing panel');
     });
+  }
+
+  // Change the limit; if usage is now too high: R11 reduce first, then pause (load shedding, D4).
+  #applyLimit(n, why) {
+    const prev = this.powerLimit;
+    this.powerLimit = n;
+    this.#log('POWER', { decision: `Power limit ${prev} W → ${n} W`, reason: why });
+    this.#deferQueue = true;
+    try {
+      // 1) R11: switch devices that have a reduced level to it (lowest priority, most recently started first).
+      while (this.usage() > this.powerLimit) {
+        const d = this.devices
+          .filter((x) => isPowered(x) && x.ecoPower && x.level !== 'ECO')
+          .sort((a, b) => b.priority - a.priority || b.startedSeq - a.startedSeq)[0];
+        if (!d) break;
+        d.level = 'ECO';
+        d.note = `R11: power limit lowered to ${n} W; runs at reduced level ${d.ecoPower} W`;
+        this.#log('DEVICE', { device: d, decision: 'Reduced to lower level', reason: d.note, level: 'WARNING' });
+      }
+      // 2) Load shedding: pause the lowest-priority, most recently started devices until usage fits.
+      while (this.usage() > this.powerLimit) {
+        const victim = this.devices
+          .filter(isPowered)
+          .sort((a, b) => b.priority - a.priority || b.startedSeq - a.startedSeq)[0];
+        const job = victim.remaining;
+        victim.state = 'RUNNING'; // FINISHING devices lose that status when paused
+        this.#enqueue(victim, job, `Load shedding: power limit lowered to ${n} W; paused (priority ${victim.priority})`);
+      }
+      for (const d of this.devices.filter((x) => x.state === 'WAITING' && minNeed(x) > this.powerLimit)) {
+        this.#setOff(d, `Removed from queue: ${minNeed(d)} W alone exceeds the new limit of ${n} W`, {
+          decision: 'Removed from queue',
+          level: 'WARNING',
+        });
+      }
+    } finally {
+      this.#deferQueue = false;
+    }
+    this.#processQueue();
+  }
+
+  // ───────────────────────── demand response (R12) ─────────────────────────
+
+  startDemandResponse({ cap, minutes } = {}) {
+    return this.#act(() => {
+      if (this.demand) throw this.#reject('A demand response event is already active');
+      const c = Number(cap);
+      const m = Number(minutes);
+      if (!Number.isInteger(c) || c < RULES.MIN_POWER_LIMIT || c >= this.powerLimit) {
+        throw new RuleError(`Cap must be an integer from ${RULES.MIN_POWER_LIMIT} W to below the current limit (${this.powerLimit} W)`);
+      }
+      if (!Number.isInteger(m) || m < 1 || m > RULES.MAX_DEMAND_MINUTES) {
+        throw new RuleError(`Duration must be 1–${RULES.MAX_DEMAND_MINUTES} minutes`);
+      }
+      this.demand = { cap: c, minutes: m, baseLimit: this.powerLimit, start: this.minute, until: this.minute + m };
+      this.#log('DEMAND', {
+        decision: 'Demand response started',
+        reason: `R12: the utility asks to stay under ${c} W for ${m} min (until ${formatTime(this.demand.until)})`,
+        level: 'WARNING',
+      });
+      this.#applyLimit(c, `R12 demand response (normal limit ${this.demand.baseLimit} W)`);
+    });
+  }
+
+  endDemandResponse() {
+    return this.#act(() => {
+      if (!this.demand) throw new RuleError('No demand response event is active');
+      this.#endDemand('ended early from the testing panel');
+    });
+  }
+
+  #endDemand(why) {
+    const base = this.demand.baseLimit;
+    this.demand = null;
+    this.#log('DEMAND', { decision: 'Demand response ended', reason: `R12: ${why}; limit returns to ${base} W` });
+    this.#applyLimit(base, 'R12 demand response ended');
   }
 
   // ───────────────────────── configuration (R9) ─────────────────────────
@@ -782,6 +882,15 @@ export class HomeEngine {
       if (!DEVICE_TYPES.includes(t)) throw new RuleError(`Type must be one of ${DEVICE_TYPES.join(', ')}`);
       out.type = t;
     }
+    if (!partial || has('ecoPower')) {
+      const v = input.ecoPower;
+      if (v === null || v === undefined || v === '' || v === 0 || v === '0') out.ecoPower = null;
+      else {
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < 1) throw new RuleError('Reduced power must be empty (none) or a positive integer');
+        out.ecoPower = n;
+      }
+    }
     if (!partial || has('jobMinutes')) {
       const j = input.jobMinutes;
       if (j === null || j === undefined || j === '' || j === 0 || j === '0') out.jobMinutes = null;
@@ -797,6 +906,7 @@ export class HomeEngine {
   addDevice(input) {
     return this.#act(() => {
       const fields = this.#validateDeviceFields(input, false);
+      if (fields.ecoPower != null && fields.ecoPower >= fields.power) throw new RuleError('Reduced power must be lower than full power');
       const d = this.#makeDevice({ id: this.#newId('device'), ...fields });
       this.devices.push(d);
       this.#log('CONFIG', { device: d, decision: 'Device added', reason: `${d.power} W, priority ${d.priority}, ${d.awayPolicy}` });
@@ -808,9 +918,14 @@ export class HomeEngine {
     return this.#act(() => {
       const d = this.device(id);
       const fields = this.#validateDeviceFields(patch, true);
-      if (fields.power !== undefined && fields.power !== d.power && d.state !== 'OFF') {
+      const powerChanged =
+        (fields.power !== undefined && fields.power !== d.power) || (fields.ecoPower !== undefined && fields.ecoPower !== d.ecoPower);
+      if (powerChanged && d.state !== 'OFF') {
         throw this.#reject('Turn the device off before editing its power', d);
       }
+      const nextPower = fields.power ?? d.power;
+      const nextEco = fields.ecoPower !== undefined ? fields.ecoPower : d.ecoPower;
+      if (nextEco != null && nextEco >= nextPower) throw new RuleError('Reduced power must be lower than full power');
       const changes = Object.entries(fields)
         .filter(([k, v]) => d[k] !== v)
         .map(([k, v]) => `${k}: ${d[k] ?? '—'} → ${v ?? '—'}`);
@@ -943,17 +1058,19 @@ export class HomeEngine {
         return done('SKIPPED', `nobody is home and its away policy is ${d.awayPolicy}`);
       }
       if (d.state !== 'OFF') return done('SKIPPED', `already ${d.state}`);
-      if (d.power > this.powerLimit) {
-        return done('REJECTED', `${d.power} W alone exceeds the household limit of ${this.powerLimit} W; not queued`, 'WARNING');
+      if (minNeed(d) > this.powerLimit) {
+        return done('REJECTED', `${minNeed(d)} W alone exceeds the household limit of ${this.powerLimit} W; not queued`, 'WARNING');
       }
       const avail = this.available();
-      if (d.power <= avail) {
-        done('RUNNING', `${d.power} W fits (${avail} W available)`);
-        this.#start(d, d.jobMinutes, `${tag}: started`);
-      } else {
-        done('WAITING', `not enough power (needs ${d.power} W, ${avail} W available); joins the waiting queue (R4)`);
-        this.#enqueue(d, d.jobMinutes, `${tag}: not enough power: needs ${d.power} W, only ${avail} W available`);
-      }
+      const result = this.#place(d, d.jobMinutes, tag);
+      done(
+        result,
+        result === 'WAITING'
+          ? `not enough power (${avail} W available); joins the waiting queue (R4)`
+          : d.level === 'ECO'
+            ? `started at reduced level ${d.ecoPower} W (R11)`
+            : `started (${avail} W available)`,
+      );
     } else {
       if (d.state === 'OFF') return done('SKIPPED', 'already OFF');
       const wasWaiting = d.state === 'WAITING';

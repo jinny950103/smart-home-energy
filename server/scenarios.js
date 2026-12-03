@@ -71,6 +71,26 @@ export const SCENARIOS = [
     },
   },
   {
+    id: 'reduced-level',
+    name: 'AC at reduced level',
+    description: 'Reset → limit 3000 W → washing machine on → AC on. Full 2500 W does not fit, so the AC runs at 1500 W (R11). Turn the washer off: AC goes back to full.',
+    run(e) {
+      e.setPowerLimit(3000);
+      e.turnOn('washer');
+      e.turnOn('ac');
+    },
+  },
+  {
+    id: 'demand-response',
+    name: 'Demand response: 2000 W for 30 min',
+    description: 'Reset → AC + washing machine on → the utility caps power at 2000 W for 30 min. AC reduces, washer pauses (R12, R11). Skip 30 min to see recovery.',
+    run(e) {
+      e.turnOn('ac');
+      e.turnOn('washer');
+      e.startDemandResponse({ cap: 2000, minutes: 30 });
+    },
+  },
+  {
     id: 'fridge-failure',
     name: 'Refrigerator failure (urgent)',
     description: 'Reset → the refrigerator fails. An URGENT warning is shown (R6).',

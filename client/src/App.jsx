@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LayoutDashboard, Settings, ScrollText, FlaskConical, Zap, WifiOff } from 'lucide-react';
+import { LayoutDashboard, Settings, ScrollText, FlaskConical, Zap, WifiOff, BookOpen } from 'lucide-react';
 import { getState, send } from './api.js';
 import TopBar from './components/TopBar.jsx';
 import Alerts from './components/Alerts.jsx';
@@ -9,11 +9,13 @@ import Dashboard from './pages/Dashboard.jsx';
 import ConfigPage from './pages/ConfigPage.jsx';
 import EventLogPage from './pages/EventLogPage.jsx';
 import TestingPage from './pages/TestingPage.jsx';
+import RulesPage from './pages/RulesPage.jsx';
 
 const PAGES = [
   { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
   { id: 'config', label: 'Rooms & Devices', Icon: Settings },
   { id: 'log', label: 'Event Log', Icon: ScrollText },
+  { id: 'rules', label: 'Rules', Icon: BookOpen },
   { id: 'testing', label: 'Testing Panel', Icon: FlaskConical },
 ];
 
@@ -139,6 +141,7 @@ export default function App() {
             {page === 'dashboard' && <Dashboard state={state} run={run} onSelect={setDrawerId} />}
             {page === 'config' && <ConfigPage state={state} run={run} />}
             {page === 'log' && <EventLogPage log={state.log} />}
+            {page === 'rules' && <RulesPage state={state} />}
             {page === 'testing' && <TestingPage state={state} run={run} onSelect={setDrawerId} />}
           </div>
         ) : (

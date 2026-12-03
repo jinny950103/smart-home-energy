@@ -11,6 +11,7 @@ const state = (id) => (e) => e.device(id).state;
 const watts = (e) => `${e.usage()} W`;
 const warning = (e) => (e.highPower ? 'shown' : 'not shown');
 const queueLen = (e) => e.queueOrder().length;
+const level = (id) => (e) => e.device(id).level ?? '—';
 const logged = (text) => (e) => (e.log.some((l) => `${l.decision} ${l.reason}`.includes(text)) ? 'yes' : 'no');
 const request = (_e, ctx) => (ctx.error ? 'rejected' : 'accepted');
 
@@ -483,9 +484,9 @@ export const CHECKS = [
   },
   {
     id: 'T17',
-    title: 'Lowering the power limit sheds load',
-    rules: ['R4', 'R7'],
-    initial: 'Reset → turn on the air conditioner (P2) and the washing machine (P3). 3150 W.',
+    title: 'Lowering the power limit: reduce first, then pause',
+    rules: ['R11', 'R4', 'R7'],
+    initial: 'Reset → turn on the air conditioner (P2, full 2500 W) and the washing machine (P3). 3150 W.',
     setup(e) {
       e.turnOn('ac');
       e.turnOn('washer');
@@ -495,9 +496,18 @@ export const CHECKS = [
         action: 'Set the power limit to 3000 W.',
         run: (e) => e.setPowerLimit(3000),
         expect: [
+          ['Air conditioner level (reduced to 1500 W)', level('ac'), 'ECO'],
+          ['Washing machine (keeps running)', state('washer'), 'RUNNING'],
+          ['Total power', watts, '2150 W'],
+        ],
+      },
+      {
+        action: 'Set the power limit to 2000 W.',
+        run: (e) => e.setPowerLimit(2000),
+        expect: [
           ['Washing machine (lowest priority, paused)', state('washer'), 'WAITING'],
           ['Air conditioner', state('ac'), 'RUNNING'],
-          ['Total power', watts, '2650 W'],
+          ['Total power', watts, '1650 W'],
         ],
       },
       {
@@ -506,6 +516,8 @@ export const CHECKS = [
         expect: [
           ['Washing machine (resumes its job)', state('washer'), 'RUNNING'],
           ['Washing machine remaining', (e) => `${e.device('washer').remaining} min`, '30 min'],
+          ['Air conditioner level (back to full)', level('ac'), 'FULL'],
+          ['Total power', watts, '3150 W'],
         ],
       },
     ],
@@ -618,6 +630,87 @@ export const CHECKS = [
         expect: [
           ['Request', request, 'accepted'],
           ['Mode', (e) => e.mode, 'HOME'],
+        ],
+      },
+    ],
+  },
+  {
+    id: 'T22',
+    title: 'Reduced operating level instead of waiting',
+    rules: ['R11', 'R4'],
+    initial: 'Reset → set the power limit to 3000 W → turn on the washing machine (650 W in use, 2350 W free).',
+    setup(e) {
+      e.setPowerLimit(3000);
+      e.turnOn('washer');
+    },
+    steps: [
+      {
+        action: 'Turn on the air conditioner (full 2500 W does not fit).',
+        run: (e) => e.turnOn('ac'),
+        expect: [
+          ['Air conditioner', state('ac'), 'RUNNING'],
+          ['Air conditioner level', level('ac'), 'ECO'],
+          ['Total power', watts, '2150 W'],
+        ],
+      },
+      {
+        action: 'Turn off the washing machine (frees 500 W; 1350 W free ≥ the 1000 W extra needed).',
+        run: (e) => e.turnOff('washer'),
+        expect: [
+          ['Air conditioner level', level('ac'), 'FULL'],
+          ['Total power', watts, '2650 W'],
+          ['Log: "Back to full power"', logged('Back to full power'), 'yes'],
+        ],
+      },
+      {
+        action: 'Turn on the washing machine again (500 W; only 350 W free).',
+        run: (e) => e.turnOn('washer'),
+        expect: [
+          ['Washing machine (waits; running devices are not reduced for it)', state('washer'), 'WAITING'],
+          ['Air conditioner level', level('ac'), 'FULL'],
+          ['Total power', watts, '2650 W'],
+        ],
+      },
+    ],
+  },
+  {
+    id: 'T23',
+    title: 'Demand response event from the utility',
+    rules: ['R12', 'R11', 'R4'],
+    initial: 'Reset → turn on the air conditioner and the washing machine (3150 W).',
+    setup(e) {
+      e.turnOn('ac');
+      e.turnOn('washer');
+    },
+    steps: [
+      {
+        action: 'Testing panel → Demand response: cap 2000 W for 30 minutes → Start.',
+        run: (e) => e.startDemandResponse({ cap: 2000, minutes: 30 }),
+        expect: [
+          ['Power limit', (e) => `${e.powerLimit} W`, '2000 W'],
+          ['Air conditioner level', level('ac'), 'ECO'],
+          ['Washing machine (paused)', state('washer'), 'WAITING'],
+          ['Total power', watts, '1650 W'],
+          ['Demand response warning', (e) => (e.getState().warnings.some((w) => w.message.startsWith('Demand response')) ? 'shown' : 'not shown'), 'shown'],
+        ],
+      },
+      {
+        action: 'Try to set the power limit to 5000 W.',
+        expectError: true,
+        run: (e) => e.setPowerLimit(5000),
+        expect: [
+          ['Request', request, 'rejected'],
+          ['Power limit', (e) => `${e.powerLimit} W`, '2000 W'],
+        ],
+      },
+      {
+        action: 'Skip forward 30 minutes.',
+        run: (e) => e.skip(30),
+        expect: [
+          ['Power limit (restored)', (e) => `${e.powerLimit} W`, '5000 W'],
+          ['Washing machine', state('washer'), 'RUNNING'],
+          ['Air conditioner level', level('ac'), 'FULL'],
+          ['Total power', watts, '3150 W'],
         ],
       },
     ],

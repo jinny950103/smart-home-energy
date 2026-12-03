@@ -72,6 +72,7 @@ function DeviceForm({ initial, rooms, onSubmit, onCancel, submitLabel, powerLock
           power: Number(f.power),
           priority: Number(f.priority),
           jobMinutes: f.jobMinutes === '' || f.jobMinutes == null ? null : Number(f.jobMinutes),
+          ecoPower: f.ecoPower === '' || f.ecoPower == null ? null : Number(f.ecoPower),
         });
       }}
     >
@@ -102,11 +103,15 @@ function DeviceForm({ initial, rooms, onSubmit, onCancel, submitLabel, powerLock
           {POLICIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </label>
+      <label>
+        <span className="label-row">Reduced power (W) {powerLocked && <Lock size={12} />}</span>
+        <input type="number" min="1" placeholder="None" value={f.ecoPower ?? ''} onChange={set('ecoPower')} />
+      </label>
       <label>Job length (min)
         <input type="number" min="1" placeholder="Continuous" value={f.jobMinutes ?? ''} onChange={set('jobMinutes')} />
       </label>
       {powerLocked && <p className="note span2"><Lock size={12} /> Power can only be changed while the device is OFF (R9).</p>}
-      <p className="muted small span2">Priority 1 is the highest. When power is freed, waiting devices start in priority order.</p>
+      <p className="muted small span2">Priority 1 is the highest. When power is freed, waiting devices start in priority order. Reduced power (optional, R11): if full power does not fit, the device runs at this lower level instead of waiting.</p>
       <div className="form-actions span2">
         <button className="btn ghost" type="button" onClick={onCancel}>Cancel</button>
         <button className="btn primary" type="submit">{submitLabel}</button>
@@ -150,7 +155,7 @@ export default function ConfigPage({ state, run }) {
         <div className="table-wrap">
           <table className="dev-table">
             <thead>
-              <tr><th>Device</th><th>Room</th><th>Power</th><th>Priority</th><th>Away policy</th><th>Job</th><th>State</th><th /></tr>
+              <tr><th>Device</th><th>Room</th><th>Power</th><th>Reduced</th><th>Priority</th><th>Away policy</th><th>Job</th><th>State</th><th /></tr>
             </thead>
             <tbody>
               {state.devices.map((d) => (
@@ -163,6 +168,7 @@ export default function ConfigPage({ state, run }) {
                   </td>
                   <td>{d.roomName}</td>
                   <td className="mono">{d.power} W</td>
+                  <td className="mono">{d.ecoPower ? `${d.ecoPower} W` : <span className="muted">—</span>}</td>
                   <td><span className={`prio p${d.priority}`}>P{d.priority}</span></td>
                   <td className="small">{POLICIES.find(([v]) => v === d.awayPolicy)?.[1]}</td>
                   <td>{d.jobMinutes ? `${d.jobMinutes} min` : <span className="muted">—</span>}</td>
@@ -191,7 +197,7 @@ export default function ConfigPage({ state, run }) {
       {editing === 'new' && (
         <Modal title="Add device" onClose={() => setEditing(null)}>
           <DeviceForm
-            initial={{ name: '', roomId: state.rooms[0]?.id ?? '', type: 'other', power: 100, priority: 3, awayPolicy: 'TURN_OFF', jobMinutes: '' }}
+            initial={{ name: '', roomId: state.rooms[0]?.id ?? '', type: 'other', power: 100, ecoPower: '', priority: 3, awayPolicy: 'TURN_OFF', jobMinutes: '' }}
             rooms={state.rooms}
             submitLabel="Create device"
             onCancel={() => setEditing(null)}
@@ -204,14 +210,15 @@ export default function ConfigPage({ state, run }) {
       {editDevice && (
         <Modal title={`Edit ${editDevice.name}`} onClose={() => setEditing(null)}>
           <DeviceForm
-            initial={{ ...editDevice, jobMinutes: editDevice.jobMinutes ?? '' }}
+            initial={{ ...editDevice, jobMinutes: editDevice.jobMinutes ?? '', ecoPower: editDevice.ecoPower ?? '' }}
             rooms={state.rooms}
             submitLabel="Save changes"
             powerLocked={editDevice.state !== 'OFF'}
             onCancel={() => setEditing(null)}
-            onSubmit={async ({ name, roomId, type, power, priority, awayPolicy, jobMinutes }) => {
+            onSubmit={async ({ name, roomId, type, power, ecoPower, priority, awayPolicy, jobMinutes }) => {
               const body = { name, roomId, type, priority, awayPolicy, jobMinutes };
               if (power !== editDevice.power) body.power = power;
+              if (ecoPower !== editDevice.ecoPower) body.ecoPower = ecoPower;
               if (await run('PUT', `/api/devices/${editDevice.id}`, body, 'Device saved')) setEditing(null);
             }}
           />
