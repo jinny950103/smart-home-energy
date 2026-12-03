@@ -1,0 +1,30 @@
+import ModeCard from '../components/ModeCard.jsx';
+import PowerCard from '../components/PowerCard.jsx';
+import ClimateCard from '../components/ClimateCard.jsx';
+import PlanTimeline from '../components/PlanTimeline.jsx';
+import HouseMap from '../components/HouseMap.jsx';
+import { QueuePanel, ActivityFeed } from '../components/Feeds.jsx';
+import PowerHistory from '../components/PowerHistory.jsx';
+import { UpcomingSchedules } from '../components/Schedules.jsx';
+
+export default function Dashboard({ state, run, onSelect }) {
+  return (
+    <>
+      <div className="hero">
+        <ModeCard state={state} run={run} />
+        <PowerCard state={state} onSelect={onSelect} />
+        <ClimateCard state={state} />
+      </div>
+      <PlanTimeline state={state} />
+      <PowerHistory state={state} />
+      <div className="split">
+        <HouseMap state={state} run={run} onSelect={onSelect} />
+        <div className="side">
+          <QueuePanel state={state} onSelect={onSelect} />
+          <UpcomingSchedules state={state} onSelect={onSelect} />
+          <ActivityFeed log={state.log} />
+        </div>
+      </div>
+    </>
+  );
+}

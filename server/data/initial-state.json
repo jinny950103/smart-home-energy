@@ -1,0 +1,21 @@
+{
+  "startMinute": 480,
+  "powerLimit": 5000,
+  "indoorTemp": 26,
+  "outdoorTemp": 30,
+  "rooms": [
+    { "id": "living", "name": "Living room" },
+    { "id": "bedroom", "name": "Bedroom" },
+    { "id": "kitchen", "name": "Kitchen" },
+    { "id": "bathroom", "name": "Bathroom" }
+  ],
+  "devices": [
+    { "id": "fridge", "name": "Refrigerator", "roomId": "kitchen", "type": "fridge", "power": 150, "priority": 1, "awayPolicy": "KEEP", "jobMinutes": null, "state": "RUNNING" },
+    { "id": "ac", "name": "Air conditioner", "roomId": "living", "type": "ac", "power": 2500, "priority": 2, "awayPolicy": "TURN_OFF", "jobMinutes": null },
+    { "id": "light-living", "name": "Light (living room)", "roomId": "living", "type": "light", "power": 100, "priority": 2, "awayPolicy": "TURN_OFF", "jobMinutes": null },
+    { "id": "light-bedroom", "name": "Light (bedroom)", "roomId": "bedroom", "type": "light", "power": 100, "priority": 2, "awayPolicy": "TURN_OFF", "jobMinutes": null },
+    { "id": "washer", "name": "Washing machine", "roomId": "bathroom", "type": "washer", "power": 500, "priority": 3, "awayPolicy": "FINISH_THEN_OFF", "jobMinutes": 30 },
+    { "id": "water-heater", "name": "Water heater", "roomId": "bathroom", "type": "water_heater", "power": 4000, "priority": 2, "awayPolicy": "TURN_OFF", "jobMinutes": null },
+    { "id": "fan", "name": "Ventilation fan", "roomId": "living", "type": "fan", "power": 100, "priority": 3, "awayPolicy": "CONDITIONAL", "jobMinutes": null }
+  ]
+}

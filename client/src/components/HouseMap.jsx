@@ -1,0 +1,64 @@
+import { DeviceIcon, RoomIcon, StateBadge, Switch, JobRing, isOn } from '../ui.jsx';
+
+export function DeviceTile({ device: d, queuePos, run, onSelect }) {
+  const checked = d.state === 'RUNNING' || d.state === 'FINISHING' || d.state === 'WAITING';
+  const toggle = (next) => run('POST', `/api/devices/${d.id}/${next ? 'on' : 'off'}`);
+  return (
+    <div
+      className={`tile st-${d.state} t-${d.type}`}
+      onClick={() => onSelect(d.id)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => e.key === 'Enter' && onSelect(d.id)}
+      title="Click for details"
+    >
+      <div className="tile-icon">
+        <JobRing remaining={d.remaining} total={d.jobTotal} />
+        <DeviceIcon type={d.type} size={22} className="dev-icon" />
+        {d.state === 'WAITING' && queuePos > 0 && <span className="queue-pos">#{queuePos}</span>}
+      </div>
+      <div className="tile-body">
+        <div className="tile-name">{d.name}</div>
+        <div className="tile-meta">
+          <span className={isOn(d) ? 'watts on' : 'watts'}>{d.power} W</span>
+          <StateBadge state={d.state} />
+          {d.remaining != null && <span className="mono muted">{d.remaining}m</span>}
+        </div>
+      </div>
+      <Switch
+        checked={checked}
+        pending={d.state === 'WAITING'}
+        disabled={d.state === 'FAULT'}
+        onToggle={toggle}
+        label={`Turn ${d.name} ${checked ? 'off' : 'on'}`}
+      />
+    </div>
+  );
+}
+
+export default function HouseMap({ state, run, onSelect }) {
+  return (
+    <div className="house">
+      {state.rooms.map((room) => {
+        const devices = state.devices.filter((d) => d.roomId === room.id);
+        const watts = devices.filter(isOn).reduce((s, d) => s + d.power, 0);
+        const active = devices.some((d) => d.state !== 'OFF');
+        return (
+          <section key={room.id} className={`room ${active ? 'active' : ''}`}>
+            <header className="room-head">
+              <span className="room-icon"><RoomIcon name={room.name} size={16} /></span>
+              <h3>{room.name}</h3>
+              <span className={`room-watts ${watts ? 'on' : ''}`}>{watts} W</span>
+            </header>
+            <div className="room-devices">
+              {devices.length === 0 && <p className="muted small empty">No devices in this room.</p>}
+              {devices.map((d) => (
+                <DeviceTile key={d.id} device={d} run={run} onSelect={onSelect} queuePos={state.queue.indexOf(d.id) + 1} />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

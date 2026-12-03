@@ -1,0 +1,76 @@
+import { X, Wrench, Zap, Power } from 'lucide-react';
+import { useEscape } from '../hooks.js';
+import { DeviceIcon, StateBadge, JobRing } from '../ui.jsx';
+import { FeedItem } from './Feeds.jsx';
+
+const POLICY_TEXT = {
+  KEEP: 'Keeps running when everyone leaves.',
+  TURN_OFF: 'Turned off immediately when everyone leaves.',
+  FINISH_THEN_OFF: 'Finishes its current job, then turns off.',
+  CONDITIONAL: 'While away, runs by indoor temperature (R3).',
+};
+
+export default function DeviceDrawer({ device: d, state, run, onClose }) {
+  useEscape(onClose);
+  const history = state.log.filter((l) => l.deviceId === d.id).slice(0, 12);
+  const queuePos = state.queue.indexOf(d.id) + 1;
+  const room = state.rooms.find((r) => r.id === d.roomId);
+
+  return (
+    <div className="drawer-wrap" onMouseDown={onClose}>
+      <aside className="drawer" onMouseDown={(e) => e.stopPropagation()}>
+        <header className="drawer-head">
+          <div className={`drawer-icon tile st-${d.state} t-${d.type}`}>
+            <div className="tile-icon big">
+              <JobRing remaining={d.remaining} total={d.jobTotal} size={64} />
+              <DeviceIcon type={d.type} size={28} className="dev-icon" />
+            </div>
+          </div>
+          <div>
+            <h2>{d.name}</h2>
+            <span className="muted small">{room?.name ?? '—'}</span>
+            <div><StateBadge state={d.state} /></div>
+          </div>
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+        </header>
+
+        {d.note && <div className={`reason st-${d.state}`}>{d.note}</div>}
+
+        <dl className="facts">
+          <div><dt>Power</dt><dd className="mono">{d.power} W</dd></div>
+          <div><dt>Priority</dt><dd>{d.priority} <span className="muted small">(1 = highest)</span></dd></div>
+          <div><dt>Away policy</dt><dd>{d.awayPolicy}<div className="muted small">{POLICY_TEXT[d.awayPolicy]}</div></dd></div>
+          <div><dt>Job length</dt><dd>{d.jobMinutes ? `${d.jobMinutes} min` : 'Continuous'}</dd></div>
+          {d.remaining != null && <div><dt>Remaining</dt><dd className="mono">{d.remaining} min</dd></div>}
+          {queuePos > 0 && <div><dt>Queue</dt><dd>#{queuePos} — waiting for {d.power - state.available} W more</dd></div>}
+        </dl>
+
+        <div className="drawer-actions">
+          <button className="btn primary" disabled={d.state !== 'OFF'} onClick={() => run('POST', `/api/devices/${d.id}/on`)}>
+            <Zap size={14} /> Turn on
+          </button>
+          <button className="btn ghost" disabled={d.state === 'OFF' || d.state === 'FAULT'} onClick={() => run('POST', `/api/devices/${d.id}/off`)}>
+            <Power size={14} /> {d.state === 'WAITING' ? 'Cancel' : 'Turn off'}
+          </button>
+        </div>
+        <div className="drawer-sim">
+          <span className="muted small">Simulation</span>
+          {d.state === 'FAULT' ? (
+            <button className="btn ok" onClick={() => run('POST', `/api/sim/devices/${d.id}/repair`, null, `${d.name} repaired`)}>
+              <Wrench size={14} /> Repair
+            </button>
+          ) : (
+            <button className="btn danger" onClick={() => run('POST', `/api/sim/devices/${d.id}/fault`)}>
+              <Wrench size={14} /> Inject fault
+            </button>
+          )}
+        </div>
+
+        <h4>History</h4>
+        <ul className="feed">
+          {history.length ? history.map((l) => <FeedItem key={l.id} entry={l} />) : <li className="muted small">No events yet.</li>}
+        </ul>
+      </aside>
+    </div>
+  );
+}
