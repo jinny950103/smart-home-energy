@@ -112,7 +112,15 @@ if (fs.existsSync(path.join(dist, 'index.html'))) {
   );
 }
 
-app.listen(PORT, () => {
+app.listen(PORT, (err) => {
+  if (err) {
+    console.error(
+      err.code === 'EADDRINUSE'
+        ? `Port ${PORT} is already in use. Stop the other program or start on another port, e.g. PORT=3001 npm start`
+        : `Could not start the server: ${err.message}`,
+    );
+    process.exit(1);
+  }
   console.log(`Smart Home server running at http://localhost:${PORT}`);
   console.log(`Testing panel:                http://localhost:${PORT}/#testing`);
 });
