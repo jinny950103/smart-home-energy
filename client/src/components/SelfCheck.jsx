@@ -94,7 +94,7 @@ export default function SelfCheck({ run }) {
               {allOpen ? 'Collapse all' : 'Expand all'}
             </button>
           )}
-          <button className="btn primary" onClick={runAll} disabled={busy}>
+          <button className="btn" onClick={runAll} disabled={busy}>
             {busy ? <LoaderCircle size={15} className="spin" /> : <Play size={15} />} {report ? 'Run again' : 'Run all checks'}
           </button>
         </div>
