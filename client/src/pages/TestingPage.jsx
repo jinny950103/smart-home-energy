@@ -176,6 +176,24 @@ function DemandCard({ state, run }) {
 }
 const r = (state) => state.rules;
 
+// Exact value, for boundary tests (the API accepts 500–20000 W; anything else is rejected with a reason).
+function LimitInput({ state, run }) {
+  const [v, setV] = useState(state.powerLimit);
+  useEffect(() => setV(state.powerLimit), [state.powerLimit]);
+  return (
+    <form
+      className="inline tight limit-input"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run('POST', '/api/sim/power-limit', { limit: Number(v) }, `Power limit set to ${Number(v).toLocaleString()} W`);
+      }}
+    >
+      <input className="narrow" type="number" step="1" value={v} disabled={!!state.demand} onChange={(e) => setV(e.target.value)} aria-label="Exact power limit (W)" />
+      <button className="btn sm" type="submit" disabled={!!state.demand}>Set W</button>
+    </form>
+  );
+}
+
 function DeviceMatrix({ state, run, onSelect }) {
   const flashes = useContext(FlashContext);
   return (
@@ -306,6 +324,7 @@ export default function TestingPage({ state, run, onSelect }) {
                   onCommit={(v) => run('POST', '/api/sim/power-limit', { limit: v })}
                 />
                 <div className="inline">
+                  <LimitInput state={state} run={run} />
                   {[2000, 3000, 5000, 8000].map((x) => (
                     <button key={x} disabled={!!state.demand} className={`chip ${state.powerLimit === x ? 'on' : ''}`} onClick={() => run('POST', '/api/sim/power-limit', { limit: x })}>
                       {x.toLocaleString()} W

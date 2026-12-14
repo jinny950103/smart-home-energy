@@ -6,14 +6,28 @@ Team: 113502501 李欣垣 · 113502530 張豫謙
 
 > **Quick start:** `npm install` → `npm start` → open http://localhost:3000 (testing interface: http://localhost:3000/#testing). Details in [Section 5](#5-how-to-run).
 
+## TA quick verification route (about 5 minutes)
+
+Every step starts from a known state, so the numbers below are always the same. Full scenarios are in [Section 4](#4-testing-guide).
+
+| # | Do this | You should see |
+| --- | --- | --- |
+| 1 | `npm install` → `npm start`, then open **http://localhost:3000/#testing**. | The Self-check runs by itself: **27 / 27 scenarios passed**. |
+| 2 | Press **Reset system**, open **Dashboard**. Turn on the **air conditioner**, then the **water heater**. | Mode HOME. The water heater **waits** (tag "R4 · waits"): 2650 + 4000 W would pass the 5000 W limit. It is #1 in the Waiting queue. |
+| 3 | Turn **off** the air conditioner. | The system starts the water heater by itself (glow + tag **"Auto · R4"**), the queue entry slides out as "Started". Usage 4150 W ≥ 80% → yellow **High power usage** warning (R7). |
+| 4 | Testing Panel → **Reset system**. Dashboard → **Leave Home**, then **Return Home… → Shower first**. | Mode RETURNING. Water heater RUNNING for 20 min, air conditioner WAITING (R5). |
+| 5 | Testing Panel → device table → **Inject fault** on the water heater. | Water heater FAULT, power cut, warning shown; the air conditioner starts at once (R6 → R4). |
+| 6 | Testing Panel → preset **"Demand response: 2000 W for 30 min"**, then press **+30m**. | During the event the AC drops to its reduced level (Eco, 1500 W) and the washing machine pauses (R12, R11). After 30 min the limit returns to 5000 W, the AC is back at full power and the washing machine resumes. |
+| 7 | Open **Event Log** and **Rules**. | Every decision with its reason; the Rules page marks which rules are acting now and links each to its scenarios. |
+
 ## About this document
 
 This README is the project specification. It specifies the system as it is implemented in the submitted source code (repository `smart-home-energy`, branch `main`). Every behavior it describes is observable in the web interface and reproducible from the Testing Panel.
 
 - **Rules R1–R12** (Section 3) are the behavior rules. R1–R9 come from our proposal; R10–R12 were added during implementation.
 - **Design decisions D1–D15** (Section 3.5) settle what the proposal left open.
-- **Scenarios T1–T23** (Section 4) verify the rules. Each one has an Initial Condition, Test Actions and Expected Behavior.
-- The same T1–T23 are built into the Testing Panel as an executable **Self-check**, and `npm test` fails if any of them fails. The scenarios in this document and the code therefore cannot drift apart.
+- **Scenarios T1–T27** (Section 4) verify the rules; T24–T27 test boundary situations (exactly at a threshold, and one step past it). Each one has an Initial Condition, Test Actions and Expected Behavior.
+- The same T1–T27 are built into the Testing Panel as an executable **Self-check**, and `npm test` fails if any of them fails. The scenarios in this document and the code therefore cannot drift apart.
 
 All times are simulated time (1 tick = 1 simulated minute). Power is in watts (W), temperature in °C.
 
@@ -87,7 +101,7 @@ flowchart LR
     CLK["Simulation clock<br/>1 tick = 1 simulated minute"]
     ENG["Rule engine (HomeEngine)<br/>server/engine.js · R1–R12"]
     SCN["Preset scenarios<br/>server/scenarios.js"]
-    CHK["Self-check T1–T23<br/>server/checks.js"]
+    CHK["Self-check T1–T27<br/>server/checks.js"]
   end
   DATA[("Initial data<br/>server/data/initial-state.json")]
   UI -- "actions (POST/PUT/DELETE)" --> API
@@ -108,7 +122,7 @@ The browser sends actions and receives the new state; the clock and the API both
 | Simulation clock | `server/index.js` | Calls `engine.tick()` once per simulated minute: every 1 s at ×1, every 0.1 s at ×10, never while paused. "Skip forward" runs N ticks at once. |
 | Rule engine | `server/engine.js` (`HomeEngine`) | Pure state machine with no timers or I/O. Implements R1–R12, the waiting queue, the return plan, schedules, demand response, the event log and the power history. |
 | Preset scenarios | `server/scenarios.js` | 10 one-click scenarios. Each one resets first. |
-| Self-check | `server/checks.js` | T1–T23 from Section 4 as executable checks, run on a fresh copy of the initial state. |
+| Self-check | `server/checks.js` | T1–T27 from Section 4 as executable checks, run on a fresh copy of the initial state. |
 | Initial data | `server/data/initial-state.json` | Rooms, devices, power limit, temperatures and start time. Reset reloads it. |
 | Automated tests | `server/test/engine.test.js` | 29 tests, including "every self-check passes". |
 
@@ -125,6 +139,85 @@ The browser sends actions and receives the new state; the clock and the API both
 | Demand response event | cap (W), duration (min), normal limit, end time | At most one at a time (R12). |
 | Event log entry | time, type, level (INFO / WARNING / URGENT), device, decision, reason | Newest first; the last 500 are kept. |
 | Power history point | simulated minute, usage (W), limit (W) | One per simulated minute, last 240 minutes. |
+
+
+**Domain model (class diagram)**
+
+```mermaid
+classDiagram
+  direction LR
+  class HomeEngine {
+    +tick()
+    +leaveHome() / returnHome(pref) / arrive()
+    +turnOn(id) / turnOff(id)
+    +injectFault(id) / repair(id)
+    +setPowerLimit(W) / startDemandResponse(cap, min)
+  }
+  class Home {
+    mode: HOME | AWAY | RETURNING
+    time: simulated minute
+    powerLimit: W
+    indoorTemp / outdoorTemp: °C
+    highPower: boolean
+    clock: paused, speed
+    usage() W
+    available() W
+  }
+  class Room {
+    id
+    name
+  }
+  class Device {
+    id, name, type
+    power: W
+    ecoPower: W or none
+    priority: 1..5
+    awayPolicy: KEEP | TURN_OFF | FINISH_THEN_OFF | CONDITIONAL
+    jobMinutes: min or continuous
+    state: OFF | RUNNING | WAITING | FINISHING | FAULT
+    level: FULL | ECO
+    remaining: min
+    note: reason
+  }
+  class WaitingQueue {
+    order: priority, then time joined
+  }
+  class ReturnPlan {
+    preference: shower | cool
+    phase
+  }
+  class Schedule {
+    at: HH:MM
+    action: ON | OFF
+    enabled
+    last result
+  }
+  class DemandResponse {
+    cap: W
+    minutes
+    baseLimit: W
+    until
+  }
+  class EventLogEntry {
+    time, type, level
+    decision, reason
+  }
+  class PowerHistoryPoint {
+    minute, usage, limit
+  }
+  HomeEngine --> Home : owns the state of
+  Home "1" *-- "1..*" Room
+  Room "1" *-- "0..*" Device
+  Device "1" *-- "0..*" Schedule
+  Home "1" *-- "1" WaitingQueue
+  WaitingQueue o-- "0..*" Device : WAITING devices
+  Home "1" *-- "0..1" ReturnPlan
+  ReturnPlan --> "2" Device : water heater, AC
+  Home "1" *-- "0..1" DemandResponse
+  Home "1" *-- "0..500" EventLogEntry
+  EventLogEntry --> "0..1" Device
+  Home "1" *-- "0..240" PowerHistoryPoint
+```
 
 A Home has many Rooms; a Room has many Devices; a Device has 0…n Schedules. The waiting queue, the return plan and the demand response event refer to devices; every rule writes Event log entries.
 
@@ -440,14 +533,14 @@ The proposal left these points open; they were decided during implementation.
 | D9 | Room deletion | Only when the room has no devices. |
 | D10 | Schedules (R10) | Daily, ON/OFF, through R4, with the skip cases in R10. Deleting a device deletes its schedules. |
 | D11 | Power history | One point per simulated minute, last 240 minutes, drawn with the limit, the 80% line and event markers. |
-| D12 | Self-check | T1–T23 are executable; the Testing Panel shows expected vs actual; `npm test` fails if one fails. |
+| D12 | Self-check | T1–T27 are executable; the Testing Panel shows expected vs actual; `npm test` fails if one fails. |
 | D13 | Reduced level (R11) | Back to full only when nothing waits; new requests never reduce running devices. |
 | D14 | Demand response (R12) | One event at a time; limit changes blocked meanwhile; restored automatically. |
 | D15 | Rules page, CSV | The Rules page maps R1–R12 to their scenarios; the event log exports as CSV. |
 
 ## 4. Testing Guide
 
-Every major behavior has at least one reproducible scenario: **23 scenarios (T1–T23) with 129 expected results**, covering all 12 rules (Section 4.6). The same scenarios are built into the Testing Panel as the Self-check, which currently shows **23 / 23 passed**.
+Every major behavior has at least one reproducible scenario: **27 scenarios (T1–T27) with 157 expected results**, covering all 12 rules (Section 4.6). T24–T27 are boundary scenarios: each one checks a threshold exactly and one step past it. The same scenarios are built into the Testing Panel as the Self-check, which currently shows **27 / 27 passed**.
 
 ### 4.1 Starting point
 
@@ -468,7 +561,7 @@ Every scenario starts from **Reset** (Testing Panel → "Reset system"): mode HO
 | Inject fault / Repair | Device table in the Testing Panel, or click a device to open its drawer |
 | Skip forward N minutes | Testing Panel → Simulated clock: the +1m … +60m chips, or type N and press Go |
 | Set indoor / outdoor temperature | Testing Panel → Environment sliders (0.5 °C steps) |
-| Set the power limit | Testing Panel → Household power limit: the slider or the 2000 / 3000 / 5000 / 8000 W chips |
+| Set the power limit | Testing Panel → Household power limit: the slider, the 2000 / 3000 / 5000 / 8000 W chips, or type an exact value in the box and press **Set W** |
 | Start / end demand response | Testing Panel → Demand response event: cap, minutes, Start / End now |
 | Add, edit, delete devices; add schedules | Rooms & Devices (pencil = edit, bin = delete; Schedules section at the bottom) |
 
@@ -702,6 +795,45 @@ Every scenario starts from **Reset** (Testing Panel → "Reset system"): mode HO
 | 2 | Try to set the power limit to 5000 W. | Request: **rejected**; Power limit: **2000 W** |
 | 3 | Skip forward 30 minutes. | Power limit (restored): **5000 W**; Washing machine: **RUNNING**; Air conditioner level: **FULL**; Total power: **3150 W** |
 
+#### T24 — Boundary: usage exactly at the limit (R4, R7)
+
+**Initial Condition:** Reset → Rooms & Devices: set the washing machine's power to 850 W → turn on the water heater (4150 W in use, 850 W free).
+
+| Step | Test Actions | Expected Behavior |
+| --- | --- | --- |
+| 1 | Turn on the washing machine (4150 + 850 = exactly 5000 W). | Washing machine (fits exactly): **RUNNING**; Total power: **5000 W**; Available power: **0 W**; High power warning: **shown** |
+| 2 | Turn on the living room light (100 W: would be 5100 W). | Light (living room), one step over: **WAITING**; Total power (never above the limit): **5000 W** |
+| 3 | Turn off the washing machine. | Light (living room), starts from the queue: **RUNNING**; Total power: **4250 W** |
+
+#### T25 — Boundary: the 80% warning line, 3999 W vs 4000 W (R7)
+
+**Initial Condition:** Reset → Rooms & Devices: set the washing machine's power to 1349 W → turn on the air conditioner (2650 W).
+
+| Step | Test Actions | Expected Behavior |
+| --- | --- | --- |
+| 1 | Turn on the washing machine (2650 + 1349 = 3999 W, 1 W below 80%). | Total power: **3999 W**; High power warning: **not shown** |
+| 2 | Turn off the washing machine, set its power to 1350 W, then turn it on again (exactly 4000 W = 80%). | Total power: **4000 W**; High power warning: **shown**; Event log shows "High power warning shown" |
+
+#### T26 — Boundary: a device exactly as large as the limit (R9, R4, R6)
+
+**Initial Condition:** Reset → Rooms & Devices: add a device "Kiln" (Kitchen, 5000 W, priority 3).
+
+| Step | Test Actions | Expected Behavior |
+| --- | --- | --- |
+| 1 | Turn on the Kiln (5000 W is not above the 5000 W limit, but the refrigerator uses 150 W). | Request: **accepted**; Kiln (queued, not rejected): **WAITING**; Waiting queue: **1** device |
+| 2 | Inject a fault on the refrigerator (frees 150 W: exactly 5000 W available). | Kiln: **RUNNING**; Total power: **5000 W** |
+| 3 | Turn off the Kiln, set its power to 5001 W, then turn it on. | Request: **rejected** ("… alone exceeds the household limit …"); Kiln (1 W over, never queued): **OFF**; Waiting queue: **empty** |
+
+#### T27 — Boundary: power limit input range, 500–20000 W (R4)
+
+**Initial Condition:** Reset (limit 5000 W, refrigerator 150 W).
+
+| Step | Test Actions | Expected Behavior |
+| --- | --- | --- |
+| 1 | Testing Panel → Household power limit: type 499 in the box and press "Set W". | Request: **rejected** ("Power limit must be an integer between 500 and 20000 W"); Power limit: **5000 W** |
+| 2 | Type 500 and press "Set W". | Request: **accepted**; Power limit: **500 W**; Refrigerator (150 W still fits): **RUNNING** |
+| 3 | Type 20000 and press "Set W", then type 20001 and press "Set W". | Second request: **rejected**; Power limit (20000 accepted): **20000 W** |
+
 ### 4.6 Rule coverage
 
 | Rule | Verified by |
@@ -709,12 +841,12 @@ Every scenario starts from **Reset** (Testing Panel → "Reset system"): mode HO
 | R1 Leaving home | T1, T19, T21 |
 | R2 Finish, then off | T1 |
 | R3 Ventilation while away | T7, T8 |
-| R4 Power limit and queue | T2, T4, T5, T6, T17, T18, T22, T23 |
+| R4 Power limit and queue | T2, T4, T5, T6, T17, T18, T22, T23, T24, T26, T27 |
 | R5 Preparing to return | T2, T3, T21 |
-| R6 Device failure | T4, T9, T13 |
-| R7 High power warning | T2, T5, T17 |
+| R6 Device failure | T4, T9, T13, T26 |
+| R7 High power warning | T2, T5, T17, T24, T25 |
 | R8 Edge cases | T10, T11, T12, T13 |
-| R9 Configuration constraints | T14, T15, T16 |
+| R9 Configuration constraints | T14, T15, T16, T26 |
 | R10 Schedules | T18, T19, T20 |
 | R11 Reduced operating level | T17, T22, T23 |
 | R12 Demand response | T23 |
@@ -794,7 +926,7 @@ All pages are also in the left sidebar (on a phone or narrow window: the tab bar
 npm test
 ```
 
-This runs 29 rule-engine tests, including one that runs all 23 Testing Guide scenarios. Expected output ends with `pass 29` and `fail 0`.
+This runs 29 rule-engine tests, including one that runs all 27 Testing Guide scenarios. Expected output ends with `pass 29` and `fail 0`.
 
 For development, `npm run dev` starts the API on port 3000 and a hot-reloading web client on http://localhost:5173.
 
@@ -813,7 +945,7 @@ For development, `npm run dev` starts the API on port 3000 and a hot-reloading w
 ```
 server/
   engine.js                 rule engine (pure, no timers) — all behavior rules R1–R12
-  checks.js                 Testing Guide scenarios T1–T23 as executable self-checks
+  checks.js                 Testing Guide scenarios T1–T27 as executable self-checks
   scenarios.js              10 preset scenarios for the Testing Panel
   index.js                  Express REST API + simulation clock
   data/initial-state.json   rooms, devices and starting values (loaded on start and Reset)

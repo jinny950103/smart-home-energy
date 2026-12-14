@@ -715,6 +715,160 @@ export const CHECKS = [
       },
     ],
   },
+  // ── Boundary situations: each check tests both sides of one threshold. ──
+  {
+    id: 'T24',
+    title: 'Boundary: usage exactly at the limit',
+    rules: ['R4', 'R7'],
+    initial: 'Reset → Rooms & Devices: set the washing machine’s power to 850 W → turn on the water heater (4150 W in use, 850 W free).',
+    setup(e) {
+      e.updateDevice('washer', { power: 850 });
+      e.turnOn('water-heater');
+    },
+    steps: [
+      {
+        action: 'Turn on the washing machine (850 W: 4150 + 850 = exactly 5000 W).',
+        run: (e) => e.turnOn('washer'),
+        expect: [
+          ['Washing machine (fits exactly)', state('washer'), 'RUNNING'],
+          ['Total power', watts, '5000 W'],
+          ['Available power', (e) => `${e.available()} W`, '0 W'],
+          ['High power warning', warning, 'shown'],
+        ],
+      },
+      {
+        action: 'Turn on the living room light (100 W: would be 5100 W).',
+        run: (e) => e.turnOn('light-living'),
+        expect: [
+          ['Light (living room), 1 step over', state('light-living'), 'WAITING'],
+          ['Total power (never above the limit)', watts, '5000 W'],
+        ],
+      },
+      {
+        action: 'Turn off the washing machine.',
+        run: (e) => e.turnOff('washer'),
+        expect: [
+          ['Light (living room), starts from the queue', state('light-living'), 'RUNNING'],
+          ['Total power', watts, '4250 W'],
+        ],
+      },
+    ],
+  },
+  {
+    id: 'T25',
+    title: 'Boundary: the 80% warning line (3999 W vs 4000 W)',
+    rules: ['R7'],
+    initial: 'Reset → Rooms & Devices: set the washing machine’s power to 1349 W → turn on the air conditioner (2650 W).',
+    setup(e) {
+      e.updateDevice('washer', { power: 1349 });
+      e.turnOn('ac');
+    },
+    steps: [
+      {
+        action: 'Turn on the washing machine (2650 + 1349 = 3999 W, 1 W below 80%).',
+        run: (e) => e.turnOn('washer'),
+        expect: [
+          ['Total power', watts, '3999 W'],
+          ['High power warning', warning, 'not shown'],
+        ],
+      },
+      {
+        action: 'Turn off the washing machine, set its power to 1350 W, then turn it on again (exactly 4000 W = 80%).',
+        run: (e) => {
+          e.turnOff('washer');
+          e.updateDevice('washer', { power: 1350 });
+          e.turnOn('washer');
+        },
+        expect: [
+          ['Total power', watts, '4000 W'],
+          ['High power warning', warning, 'shown'],
+          ['Log: "High power warning shown"', logged('High power warning shown'), 'yes'],
+        ],
+      },
+    ],
+  },
+  {
+    id: 'T26',
+    title: 'Boundary: a device exactly as large as the limit',
+    rules: ['R9', 'R4', 'R6'],
+    initial: 'Reset → Rooms & Devices: add a device "Kiln" (Kitchen, 5000 W, priority 3).',
+    setup(e) {
+      e.addDevice({ name: 'Kiln', roomId: 'kitchen', power: 5000, priority: 3, awayPolicy: 'TURN_OFF', type: 'other' });
+    },
+    steps: [
+      {
+        action: 'Turn on the Kiln (5000 W is not above the 5000 W limit, but the refrigerator uses 150 W).',
+        run: (e) => e.turnOn(e.devices.find((d) => d.name === 'Kiln').id),
+        expect: [
+          ['Request', request, 'accepted'],
+          ['Kiln (queued, not rejected)', (e) => e.devices.find((d) => d.name === 'Kiln').state, 'WAITING'],
+          ['Waiting queue length', (e) => String(queueLen(e)), '1'],
+        ],
+      },
+      {
+        action: 'Inject a fault on the refrigerator (frees 150 W: exactly 5000 W available).',
+        run: (e) => e.injectFault('fridge'),
+        expect: [
+          ['Kiln', (e) => e.devices.find((d) => d.name === 'Kiln').state, 'RUNNING'],
+          ['Total power', watts, '5000 W'],
+        ],
+      },
+      {
+        action: 'Turn off the Kiln, set its power to 5001 W, then turn it on.',
+        expectError: true,
+        run: (e) => {
+          const k = e.devices.find((d) => d.name === 'Kiln');
+          e.turnOff(k.id);
+          e.updateDevice(k.id, { power: 5001 });
+          e.turnOn(k.id);
+        },
+        expect: [
+          ['Request', request, 'rejected'],
+          ['Kiln (1 W over: never queued)', (e) => e.devices.find((d) => d.name === 'Kiln').state, 'OFF'],
+          ['Waiting queue length', (e) => String(queueLen(e)), '0'],
+        ],
+      },
+    ],
+  },
+  {
+    id: 'T27',
+    title: 'Boundary: power limit input range (500–20000 W)',
+    rules: ['R4'],
+    initial: 'Reset (limit 5000 W, refrigerator 150 W).',
+    setup() {},
+    steps: [
+      {
+        action: 'Testing Panel → Household power limit: type 499 in the box and press "Set W".',
+        expectError: true,
+        run: (e) => e.setPowerLimit(499),
+        expect: [
+          ['Request', request, 'rejected'],
+          ['Power limit', (e) => `${e.powerLimit} W`, '5000 W'],
+        ],
+      },
+      {
+        action: 'Type 500 and press "Set W".',
+        run: (e) => e.setPowerLimit(500),
+        expect: [
+          ['Request', request, 'accepted'],
+          ['Power limit', (e) => `${e.powerLimit} W`, '500 W'],
+          ['Refrigerator (150 W still fits)', state('fridge'), 'RUNNING'],
+        ],
+      },
+      {
+        action: 'Type 20000 and press "Set W", then type 20001 and press "Set W".',
+        expectError: true,
+        run: (e) => {
+          e.setPowerLimit(20000);
+          e.setPowerLimit(20001);
+        },
+        expect: [
+          ['Second request', request, 'rejected'],
+          ['Power limit (20000 accepted)', (e) => `${e.powerLimit} W`, '20000 W'],
+        ],
+      },
+    ],
+  },
 ];
 
 export function findCheck(id) {
