@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { LayoutDashboard, Settings, ScrollText, FlaskConical, Zap, WifiOff, BookOpen } from 'lucide-react';
 import { getState, send } from './api.js';
 import { MODE_META } from './ui.jsx';
+import { FlashContext, useAutoFlash } from './autoFlash.js';
 import TopBar from './components/TopBar.jsx';
 import Alerts from './components/Alerts.jsx';
 import Toasts from './components/Toasts.jsx';
@@ -34,6 +35,7 @@ export default function App() {
   const [toasts, setToasts] = useState([]);
   const [drawerId, setDrawerId] = useState(null);
   const lastLogId = useRef(null);
+  const { flash, beginAction, endAction } = useAutoFlash(state);
 
   const pushToast = useCallback((t) => {
     const id = ++toastSeq;
@@ -85,6 +87,7 @@ export default function App() {
   // Run an API action. Rule rejections show up as an error notification with the server's reason.
   const run = useCallback(
     async (method, url, body, okText) => {
+      beginAction(method, url);
       try {
         const data = await send(method, url, body);
         setState(data.state);
@@ -94,9 +97,11 @@ export default function App() {
         if (e.state) setState(e.state);
         pushToast({ kind: 'error', title: 'Not allowed', text: e.message });
         return null;
+      } finally {
+        endAction();
       }
     },
-    [pushToast],
+    [pushToast, beginAction, endAction],
   );
 
   const go = (id) => {
@@ -108,6 +113,7 @@ export default function App() {
   const drawerDevice = state?.devices.find((d) => d.id === drawerId) ?? null;
 
   return (
+    <FlashContext.Provider value={flash}>
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
@@ -164,6 +170,7 @@ export default function App() {
       {drawerDevice && <DeviceDrawer device={drawerDevice} state={state} run={run} onClose={() => setDrawerId(null)} />}
       <Toasts toasts={toasts} onDismiss={dismissToast} />
     </div>
+    </FlashContext.Provider>
   );
 }
 

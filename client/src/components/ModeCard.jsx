@@ -56,8 +56,8 @@ export default function ModeCard({ state, run }) {
   return (
     <section className={`card mode-card m-${m}`}>
       <div className="eyebrow"><House size={14} /> Household mode</div>
-      <h2 className="mode-title">{HEADLINE[m]}</h2>
-      <p className="mode-hint">
+      <h2 key={`t-${m}`} className="mode-title swap-in">{HEADLINE[m]}</h2>
+      <p key={`h-${m}`} className="mode-hint swap-in delay-1">
         {m === 'HOME' && 'Leaving applies each device’s away policy: keep, turn off, or finish its job first.'}
         {m === 'AWAY' && 'The ventilation fan follows indoor temperature while you are away.'}
         {m === 'RETURNING' && 'Preparing the home. Press Arrived when you get in.'}
@@ -66,7 +66,7 @@ export default function ModeCard({ state, run }) {
         {FLOW.map((id, i) => {
           const { Icon, label } = MODE_META[id];
           return (
-            <li key={id} className={`flow-item ${id === m ? 'current' : ''} ${i < idx ? 'past' : ''} m-${id}`} aria-current={id === m ? 'step' : undefined}>
+            <li key={id === m ? `${id}-now` : id} className={`flow-item ${id === m ? 'current' : ''} ${i < idx ? 'past' : ''} m-${id}`} aria-current={id === m ? 'step' : undefined}>
               <span className="flow-icon"><Icon size={15} /></span>
               <span className="flow-label">{label}</span>
               {i < FLOW.length - 1 && <ArrowRight size={13} className="flow-arrow" aria-hidden="true" />}
@@ -74,7 +74,7 @@ export default function ModeCard({ state, run }) {
           );
         })}
       </ol>
-      <div className="mode-actions">
+      <div key={`a-${m}`} className="mode-actions swap-in delay-2">
         {m === 'HOME' && (
           <button className="btn primary lg" onClick={() => run('POST', '/api/mode/leave')}>
             Leave Home <ArrowRight size={16} />

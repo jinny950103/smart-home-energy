@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Zap } from 'lucide-react';
 import { useAnimatedNumber } from '../hooks.js';
 import { deviceColor, isOn } from '../ui.jsx';
@@ -9,6 +10,13 @@ export default function PowerCard({ state, onSelect }) {
   const level = ratio >= 0.95 ? 'crit' : state.highPower ? 'high' : 'ok';
   const shown = useAnimatedNumber(state.usage);
   const warnAt = state.rules.WARNING_RATIO * 100;
+  // Count each time usage crosses the 80% line upward, to replay a short pulse.
+  const [crossings, setCrossings] = useState(0);
+  const wasHigh = useRef(state.highPower);
+  useEffect(() => {
+    if (state.highPower && !wasHigh.current) setCrossings((n) => n + 1);
+    wasHigh.current = state.highPower;
+  }, [state.highPower]);
 
   return (
     <section className={`card power-card lvl-${level}`}>
@@ -17,7 +25,7 @@ export default function PowerCard({ state, onSelect }) {
         <span className={`pill ${state.highPower ? 'pill-warn' : 'pill-ok'}`}>{state.available.toLocaleString()} W free</span>
       </div>
       <div className="power-figure">
-        <span className="big-num">{Math.round(shown).toLocaleString()}</span>
+        <span key={`n-${crossings}`} className={`big-num ${crossings ? 'num-bump' : ''}`}>{Math.round(shown).toLocaleString()}</span>
         <span className="big-unit">W</span>
         <span className="power-of">of {state.powerLimit.toLocaleString()} W · {Math.round(ratio * 100)}%</span>
       </div>
@@ -33,7 +41,7 @@ export default function PowerCard({ state, onSelect }) {
             />
           ))}
         </div>
-        <span className="meter-mark" style={{ left: `${warnAt}%` }} title={`Warning at ${state.warningThreshold} W`} />
+        <span key={`m-${crossings}`} className={`meter-mark ${crossings ? 'mark-pulse' : ''}`} style={{ left: `${warnAt}%` }} title={`Warning at ${state.warningThreshold} W`} />
       </div>
       <div className="meter-scale">
         <span>0</span>

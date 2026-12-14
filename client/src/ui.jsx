@@ -65,8 +65,15 @@ export const STATE_LABEL = {
   FAULT: 'Fault',
 };
 
+// Remounts (and pops) whenever the state changes.
 export function StateBadge({ state }) {
-  return <span className={`badge st-${state}`}>{STATE_LABEL[state]}</span>;
+  return <span key={state} className={`badge st-${state} badge-pop`}>{STATE_LABEL[state]}</span>;
+}
+
+// "Auto · R4" tag shown for a moment when a rule changed the device (see autoFlash.js).
+export function AutoTag({ flash }) {
+  if (!flash) return null;
+  return <span key={flash.seq} className={`auto-tag tone-${flash.tone}`} title="Changed by the system, not by you">{flash.text}</span>;
 }
 
 // R11: shown next to the state when a device runs at its reduced level.

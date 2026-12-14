@@ -1,12 +1,15 @@
 import { House } from 'lucide-react';
-import { DeviceIcon, RoomIcon, StateBadge, LevelBadge, Switch, JobRing, isOn, shownWatts } from '../ui.jsx';
+import { DeviceIcon, RoomIcon, StateBadge, LevelBadge, Switch, JobRing, AutoTag, isOn, shownWatts } from '../ui.jsx';
+import { useFlash } from '../autoFlash.js';
 
 export function DeviceTile({ device: d, queuePos, run, onSelect }) {
   const checked = d.state === 'RUNNING' || d.state === 'FINISHING' || d.state === 'WAITING';
   const toggle = (next) => run('POST', `/api/devices/${d.id}/${next ? 'on' : 'off'}`);
+  const flash = useFlash(d.id);
   return (
     <div
-      className={`tile st-${d.state} t-${d.type}`}
+      key={flash?.seq ?? 0}
+      className={`tile st-${d.state} t-${d.type} ${flash ? `flash flash-${flash.tone}` : ''}`}
       onClick={() => onSelect(d.id)}
       role="button"
       tabIndex={0}
@@ -19,7 +22,7 @@ export function DeviceTile({ device: d, queuePos, run, onSelect }) {
         {d.state === 'WAITING' && queuePos > 0 && <span className="queue-pos">#{queuePos}</span>}
       </div>
       <div className="tile-body">
-        <div className="tile-name">{d.name}</div>
+        <div className="tile-name">{d.name} <AutoTag flash={flash} /></div>
         <div className="tile-meta">
           <span className={isOn(d) ? 'watts on' : 'watts'}>{shownWatts(d)} W</span>
           <StateBadge state={d.state} />

@@ -8,7 +8,9 @@ import { getJSON } from '../api.js';
 import { ClockControls } from '../components/TopBar.jsx';
 import { QueuePanel, ActivityFeed } from '../components/Feeds.jsx';
 import ModeCard from '../components/ModeCard.jsx';
-import { DeviceIcon, StateBadge, LevelBadge, Switch, shownWatts } from '../ui.jsx';
+import { DeviceIcon, StateBadge, LevelBadge, Switch, AutoTag, shownWatts } from '../ui.jsx';
+import { FlashContext } from '../autoFlash.js';
+import { useContext } from 'react';
 
 const SCENARIO_ICON = {
   'morning-departure': DoorOpen,
@@ -175,6 +177,7 @@ function DemandCard({ state, run }) {
 const r = (state) => state.rules;
 
 function DeviceMatrix({ state, run, onSelect }) {
+  const flashes = useContext(FlashContext);
   return (
     <section className="card">
       <header className="card-head">
@@ -189,12 +192,13 @@ function DeviceMatrix({ state, run, onSelect }) {
             {state.devices.map((d) => {
               const checked = d.state === 'RUNNING' || d.state === 'FINISHING' || d.state === 'WAITING';
               return (
-                <tr key={d.id} className={`row-st-${d.state}`}>
+                <tr key={`${d.id}-${flashes[d.id]?.seq ?? 0}`} className={`row-st-${d.state} ${flashes[d.id] ? `flash flash-${flashes[d.id].tone}` : ''}`}>
                   <td className="cell-primary">
                     <button className="link dev-cell" onClick={() => onSelect(d.id)}>
                       <span className={`mini-icon st-${d.state}`}><DeviceIcon type={d.type} size={15} /></span>
                       {d.name}
                     </button>
+                    <AutoTag flash={flashes[d.id]} />
                   </td>
                   <td className="mono" data-label="Power">{shownWatts(d)} W</td>
                   <td data-label="State"><span className="inline tight"><StateBadge state={d.state} /><LevelBadge device={d} /></span></td>
