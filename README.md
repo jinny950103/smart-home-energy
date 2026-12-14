@@ -480,6 +480,7 @@ Every scenario starts from **Reset** (Testing Panel → "Reset system"): mode HO
 | Level ECO / FULL | An **Eco** badge next to RUNNING means ECO; no badge means FULL |
 | Total power | The large number in "Household power" (Dashboard), and the pill in "Household power limit" (Testing Panel) |
 | Waiting queue | "Waiting queue" panel (number of devices and their order) |
+| Which changes the system made by itself | For about 2.5 s after a change, a device that a rule changed (not the one you clicked) glows and shows a tag such as **Auto · R4**; a device you turned on that had to wait shows **R4 · waits**. A device leaving the queue shows where it went (Started / Removed / Fault). |
 | Warnings | Banners at the top of every page, plus pop-up notifications |
 | Rejected request | Red "Not allowed" notification with the message |
 | Log entries | Event Log page (search box), or "Live activity" / "What the system did" |
