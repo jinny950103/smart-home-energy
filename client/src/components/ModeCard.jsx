@@ -42,54 +42,57 @@ function ReturnModal({ onPick, onClose }) {
   );
 }
 
+const HEADLINE = {
+  HOME: 'Everyone is home',
+  AWAY: 'The house is empty',
+  RETURNING: 'Getting the house ready',
+};
+
 export default function ModeCard({ state, run }) {
   const [picking, setPicking] = useState(false);
   const m = state.mode;
   const idx = FLOW.indexOf(m);
 
   return (
-    <section className="card mode-card">
-      <header className="card-head">
-        <span className="card-title"><House size={16} /> Household mode</span>
-      </header>
-      <div className="flow">
-        {FLOW.map((id, i) => {
-          const { Icon, label } = MODE_META[id];
-          return (
-            <div key={id} className="flow-item-wrap">
-              <div className={`flow-item ${id === m ? 'current' : ''} ${i < idx ? 'past' : ''} m-${id}`}>
-                <span className="flow-icon"><Icon size={20} /></span>
-                <span>{label}</span>
-              </div>
-              {i < FLOW.length - 1 && <ArrowRight size={14} className="flow-arrow" />}
-            </div>
-          );
-        })}
-      </div>
-      <div className="mode-actions">
-        {m === 'HOME' && (
-          <button className="btn primary lg" onClick={() => run('POST', '/api/mode/leave')}>
-            Leave Home
-          </button>
-        )}
-        {m === 'AWAY' && (
-          <>
-            <button className="btn primary lg" onClick={() => setPicking(true)}>Return Home…</button>
-            <button className="btn ghost" onClick={() => run('POST', '/api/mode/arrive')}>Arrived</button>
-          </>
-        )}
-        {m === 'RETURNING' && (
-          <>
-            <button className="btn primary lg" onClick={() => run('POST', '/api/mode/arrive')}>Arrived</button>
-            <button className="btn ghost" onClick={() => run('POST', '/api/mode/leave')}>Leave again</button>
-          </>
-        )}
-      </div>
-      <p className="muted small mode-hint">
+    <section className={`card mode-card m-${m}`}>
+      <div className="eyebrow"><House size={14} /> Household mode</div>
+      <h2 className="mode-title">{HEADLINE[m]}</h2>
+      <p className="mode-hint">
         {m === 'HOME' && 'Leaving applies each device’s away policy: keep, turn off, or finish its job first.'}
         {m === 'AWAY' && 'The ventilation fan follows indoor temperature while you are away.'}
         {m === 'RETURNING' && 'Preparing the home. Press Arrived when you get in.'}
       </p>
+      <ol className="flow" aria-label="Mode sequence">
+        {FLOW.map((id, i) => {
+          const { Icon, label } = MODE_META[id];
+          return (
+            <li key={id} className={`flow-item ${id === m ? 'current' : ''} ${i < idx ? 'past' : ''} m-${id}`} aria-current={id === m ? 'step' : undefined}>
+              <span className="flow-icon"><Icon size={15} /></span>
+              <span className="flow-label">{label}</span>
+              {i < FLOW.length - 1 && <ArrowRight size={13} className="flow-arrow" aria-hidden="true" />}
+            </li>
+          );
+        })}
+      </ol>
+      <div className="mode-actions">
+        {m === 'HOME' && (
+          <button className="btn primary lg" onClick={() => run('POST', '/api/mode/leave')}>
+            Leave Home <ArrowRight size={16} />
+          </button>
+        )}
+        {m === 'AWAY' && (
+          <>
+            <button className="btn primary lg" onClick={() => setPicking(true)}>Return Home… <ArrowRight size={16} /></button>
+            <button className="btn ghost lg" onClick={() => run('POST', '/api/mode/arrive')}>Arrived</button>
+          </>
+        )}
+        {m === 'RETURNING' && (
+          <>
+            <button className="btn primary lg" onClick={() => run('POST', '/api/mode/arrive')}>Arrived <ArrowRight size={16} /></button>
+            <button className="btn ghost lg" onClick={() => run('POST', '/api/mode/leave')}>Leave again</button>
+          </>
+        )}
+      </div>
       {picking && (
         <ReturnModal
           onClose={() => setPicking(false)}

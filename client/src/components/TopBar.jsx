@@ -23,20 +23,23 @@ export function ClockControls({ state, run, compact = false }) {
           </button>
         ))}
       </div>
-      <button className="btn ghost sm" title="Skip forward 10 simulated minutes" onClick={() => run('POST', '/api/sim/skip', { minutes: 10 })}>
-        <FastForward size={14} /> 10 min
+      <button className="btn ghost sm skip-btn" title="Skip forward 10 simulated minutes" onClick={() => run('POST', '/api/sim/skip', { minutes: 10 })}>
+        <FastForward size={14} /> <span>10 min</span>
       </button>
     </div>
   );
 }
 
-export default function TopBar({ title, state, run }) {
+export default function TopBar({ title, hint, state, run }) {
   const { Icon, label } = MODE_META[state.mode];
   return (
     <header className="topbar">
       <div className="topbar-left">
-        <h1>{title}</h1>
-        <span className={`mode-chip m-${state.mode}`}>
+        <div className="topbar-titles">
+          <h1>{title}</h1>
+          {hint && <p>{hint}</p>}
+        </div>
+        <span className={`mode-chip m-${state.mode} topbar-mode`}>
           <Icon size={14} /> {label}
         </span>
       </div>

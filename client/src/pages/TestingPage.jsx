@@ -74,7 +74,7 @@ function Scenarios({ run }) {
     <section className="card">
       <header className="card-head">
         <span className="card-title"><FlaskConical size={16} /> Preset scenarios</span>
-        <span className="muted small">Each one resets first, so results are always the same. Clock stays paused.</span>
+        <span className="muted small">One click: resets, then sets up the situation. The clock stays paused.</span>
       </header>
       <div className="scenarios">
         {list.map((s) => {
@@ -87,9 +87,11 @@ function Scenarios({ run }) {
                 if (await run('POST', `/api/sim/scenario/${s.id}`, null, `Scenario loaded: ${s.name}`)) setLast(s.id);
               }}
             >
-              <span className="scenario-icon"><Icon size={20} /></span>
-              <strong>{s.name}</strong>
-              <span className="muted small">{s.description}</span>
+              <span className="scenario-icon"><Icon size={18} /></span>
+              <span className="scenario-text">
+                <strong>{s.name}</strong>
+                <span className="muted small">{s.description}</span>
+              </span>
               {last === s.id && <span className="scenario-check"><Check size={14} /> Loaded</span>}
             </button>
           );
@@ -179,7 +181,7 @@ function DeviceMatrix({ state, run, onSelect }) {
         <span className="card-title"><Wrench size={16} /> Devices · manual control &amp; faults</span>
       </header>
       <div className="table-wrap">
-        <table className="dev-table">
+        <table className="dev-table stack-table">
           <thead>
             <tr><th>Device</th><th>Power</th><th>State</th><th>Remaining</th><th>On / off</th><th>Fault</th></tr>
           </thead>
@@ -188,16 +190,16 @@ function DeviceMatrix({ state, run, onSelect }) {
               const checked = d.state === 'RUNNING' || d.state === 'FINISHING' || d.state === 'WAITING';
               return (
                 <tr key={d.id} className={`row-st-${d.state}`}>
-                  <td>
+                  <td className="cell-primary">
                     <button className="link dev-cell" onClick={() => onSelect(d.id)}>
                       <span className={`mini-icon st-${d.state}`}><DeviceIcon type={d.type} size={15} /></span>
                       {d.name}
                     </button>
                   </td>
-                  <td className="mono">{shownWatts(d)} W</td>
-                  <td><span className="inline tight"><StateBadge state={d.state} /><LevelBadge device={d} /></span></td>
-                  <td className="mono">{d.remaining != null ? `${d.remaining} min` : <span className="muted">—</span>}</td>
-                  <td>
+                  <td className="mono" data-label="Power">{shownWatts(d)} W</td>
+                  <td data-label="State"><span className="inline tight"><StateBadge state={d.state} /><LevelBadge device={d} /></span></td>
+                  <td className="mono" data-label="Remaining">{d.remaining != null ? `${d.remaining} min` : <span className="muted">—</span>}</td>
+                  <td data-label="On / off">
                     <Switch
                       checked={checked}
                       pending={d.state === 'WAITING'}
@@ -206,7 +208,7 @@ function DeviceMatrix({ state, run, onSelect }) {
                       label={`Toggle ${d.name}`}
                     />
                   </td>
-                  <td>
+                  <td data-label="Fault">
                     {d.state === 'FAULT' ? (
                       <button className="btn ok sm" onClick={() => run('POST', `/api/sim/devices/${d.id}/repair`, null, `${d.name} repaired`)}>Repair</button>
                     ) : (
@@ -228,12 +230,16 @@ export default function TestingPage({ state, run, onSelect }) {
   const usagePct = Math.round((state.usage / state.powerLimit) * 100);
   return (
     <>
-      <section className="card test-hero">
+      <section className="test-hero">
         <div>
+          <span className="eyebrow"><FlaskConical size={14} /> For the TA</span>
           <h2>Testing &amp; simulation</h2>
-          <p className="muted">Reproduce any scenario: trigger events, change conditions, inject faults, then watch the results on the right.</p>
+          <p className="muted">
+            Start from <b>Reset</b>, set up a situation, then watch the result in the queue and activity on the right.
+            The self-check below runs every Testing Guide scenario automatically.
+          </p>
         </div>
-        <button className="btn danger lg" onClick={() => run('POST', '/api/sim/reset', null, 'System reset to initial state')}>
+        <button className="btn primary lg" onClick={() => run('POST', '/api/sim/reset', null, 'System reset to initial state')}>
           <RotateCcw size={16} /> Reset system
         </button>
       </section>
@@ -244,66 +250,71 @@ export default function TestingPage({ state, run, onSelect }) {
 
       <div className="split">
         <div className="stack-col">
-          <div className="two-col">
-            <section className="card">
-              <header className="card-head"><span className="card-title"><Clock size={16} /> Simulated clock</span></header>
-              <ClockControls state={state} run={run} />
-              <SkipBox run={run} />
-              <p className="muted small">1 tick = 1 simulated minute · ×1 = 1 tick/s · ×10 = 10 ticks/s</p>
-            </section>
-
-            <section className="card">
-              <header className="card-head"><span className="card-title"><Thermometer size={16} /> Environment</span></header>
-              <label className="slider-label">Indoor</label>
-              <Slider
-                value={state.indoorTemp}
-                min={15}
-                max={45}
-                step={0.5}
-                marks={[r.FAN_OFF_BELOW, r.FAN_ON_ABOVE]}
-                format={(v) => `${Number(v).toFixed(1)} °C`}
-                onCommit={(v) => run('POST', '/api/sim/temperature', { indoor: v })}
-              />
-              <label className="slider-label">Outdoor</label>
-              <Slider
-                value={state.outdoorTemp}
-                min={15}
-                max={45}
-                step={0.5}
-                format={(v) => `${Number(v).toFixed(1)} °C`}
-                onCommit={(v) => run('POST', '/api/sim/temperature', { outdoor: v })}
-              />
-              <p className="muted small">Marks: fan stops below {r.FAN_OFF_BELOW} °C, starts above {r.FAN_ON_ABOVE} °C (AWAY only).</p>
-            </section>
-          </div>
-
-          <section className="card">
+          <section className="card controls">
             <header className="card-head">
-              <span className="card-title"><Zap size={16} /> Household power limit</span>
-              <span className={`pill ${state.highPower ? 'pill-warn' : 'pill-ok'}`}><Gauge size={12} /> {state.usage} W used · {usagePct}%</span>
+              <span className="card-title"><Gauge size={16} /> Simulation controls</span>
             </header>
-            <Slider
-              value={state.powerLimit}
-              min={r.MIN_POWER_LIMIT}
-              max={10000}
-              step={100}
-              marks={[state.usage]}
-              disabled={!!state.demand}
-              format={(v) => `${Number(v).toLocaleString()} W`}
-              onCommit={(v) => run('POST', '/api/sim/power-limit', { limit: v })}
-            />
-            <div className="inline">
-              {[2000, 3000, 5000, 8000].map((x) => (
-                <button key={x} disabled={!!state.demand} className={`chip ${state.powerLimit === x ? 'on' : ''}`} onClick={() => run('POST', '/api/sim/power-limit', { limit: x })}>
-                  {x.toLocaleString()} W
-                </button>
-              ))}
+            <div className="control-grid">
+              <div className="control">
+                <h4><Clock size={14} /> Simulated clock</h4>
+                <ClockControls state={state} run={run} />
+                <SkipBox run={run} />
+                <p className="muted small">1 tick = 1 simulated minute · ×1 = 1 tick/s · ×10 = 10 ticks/s</p>
+              </div>
+
+              <div className="control">
+                <h4><Thermometer size={14} /> Environment</h4>
+                <label className="slider-label">Indoor</label>
+                <Slider
+                  value={state.indoorTemp}
+                  min={15}
+                  max={45}
+                  step={0.5}
+                  marks={[r.FAN_OFF_BELOW, r.FAN_ON_ABOVE]}
+                  format={(v) => `${Number(v).toFixed(1)} °C`}
+                  onCommit={(v) => run('POST', '/api/sim/temperature', { indoor: v })}
+                />
+                <label className="slider-label">Outdoor</label>
+                <Slider
+                  value={state.outdoorTemp}
+                  min={15}
+                  max={45}
+                  step={0.5}
+                  format={(v) => `${Number(v).toFixed(1)} °C`}
+                  onCommit={(v) => run('POST', '/api/sim/temperature', { outdoor: v })}
+                />
+                <p className="muted small">Marks: fan stops below {r.FAN_OFF_BELOW} °C, starts above {r.FAN_ON_ABOVE} °C (AWAY only).</p>
+              </div>
+
+              <div className="control control-wide">
+                <h4>
+                  <Zap size={14} /> Household power limit
+                  <span className={`pill ${state.highPower ? 'pill-warn' : 'pill-ok'}`}>{state.usage.toLocaleString()} W used · {usagePct}%</span>
+                </h4>
+                <Slider
+                  value={state.powerLimit}
+                  min={r.MIN_POWER_LIMIT}
+                  max={10000}
+                  step={100}
+                  marks={[state.usage]}
+                  disabled={!!state.demand}
+                  format={(v) => `${Number(v).toLocaleString()} W`}
+                  onCommit={(v) => run('POST', '/api/sim/power-limit', { limit: v })}
+                />
+                <div className="inline">
+                  {[2000, 3000, 5000, 8000].map((x) => (
+                    <button key={x} disabled={!!state.demand} className={`chip ${state.powerLimit === x ? 'on' : ''}`} onClick={() => run('POST', '/api/sim/power-limit', { limit: x })}>
+                      {x.toLocaleString()} W
+                    </button>
+                  ))}
+                </div>
+                <p className="muted small">
+                  {state.demand
+                    ? 'Locked while the demand response event is active (R12).'
+                    : 'Lowering the limit below current usage first switches devices with a reduced level to it (R11), then pauses the lowest-priority devices into the waiting queue.'}
+                </p>
+              </div>
             </div>
-            <p className="muted small">
-              {state.demand
-                ? 'Locked while the demand response event is active (R12).'
-                : 'Lowering the limit below current usage first switches devices with a reduced level to it (R11), then pauses the lowest-priority devices into the waiting queue.'}
-            </p>
           </section>
 
           <DemandCard state={state} run={run} />
@@ -311,10 +322,10 @@ export default function TestingPage({ state, run, onSelect }) {
           <DeviceMatrix state={state} run={run} onSelect={onSelect} />
         </div>
 
-        <div className="side sticky">
+        <aside className="side sticky">
           <QueuePanel state={state} onSelect={onSelect} />
           <ActivityFeed log={state.log} limit={18} title="What the system did" />
-        </div>
+        </aside>
       </div>
     </>
   );

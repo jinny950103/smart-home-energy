@@ -39,7 +39,7 @@ export default function EventLogPage({ log }) {
   return (
     <section className="card">
       <header className="card-head wrap">
-        <span className="card-title"><ScrollText size={16} /> Every state change, decision and reason · newest first</span>
+        <span className="card-title"><ScrollText size={16} /> Events <span className="count">{shown.length}</span><span className="muted small title-note">newest first</span></span>
         <label className="search">
           <Search size={14} />
           <input placeholder="Search device or reason…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -60,18 +60,18 @@ export default function EventLogPage({ log }) {
         </label>
       </div>
       <div className="table-wrap">
-        <table className="log-table">
+        <table className="log-table stack-table">
           <thead>
             <tr><th>Time</th><th>Type</th><th>Device</th><th>Decision</th><th>Reason</th></tr>
           </thead>
           <tbody>
             {shown.map((l) => (
               <tr key={l.id} className={`lv-${l.level}`}>
-                <td className="mono muted">{l.time}</td>
-                <td><span className={`tag ty-${l.type}`}><LogIcon type={l.type} size={12} /> {l.type}</span></td>
-                <td>{l.deviceName ?? <span className="muted">—</span>}</td>
-                <td><strong>{l.decision}</strong></td>
-                <td className="muted">{l.reason}</td>
+                <td className="mono muted" data-label="Time">{l.time}</td>
+                <td data-label="Type"><span className={`tag ty-${l.type}`}><LogIcon type={l.type} size={12} /> {l.type}</span></td>
+                <td data-label="Device">{l.deviceName ?? <span className="muted">—</span>}</td>
+                <td className="cell-primary"><strong>{l.decision}</strong></td>
+                <td className="muted cell-wide">{l.reason}</td>
               </tr>
             ))}
           </tbody>

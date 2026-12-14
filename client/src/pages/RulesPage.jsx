@@ -111,11 +111,12 @@ export default function RulesPage({ state }) {
 
   return (
     <>
-      <section className="card rules-hero">
+      <section className="rules-hero">
         <div>
-          <h2><BookOpen size={18} /> Behaviour rules</h2>
+          <span className="eyebrow"><BookOpen size={14} /> Specification</span>
+          <h2>Behavior rules</h2>
           <p className="muted">
-            Every rule the system follows, as written in the specification. <b>Live</b> shows rules that are acting right now; the chips are the
+            Every rule the system follows, as written in the specification. <b>Live</b> marks rules acting right now; the chips are the
             Testing Guide scenarios that verify each rule (green = passing). Open the Testing Panel to run or load them.
           </p>
         </div>
@@ -126,21 +127,23 @@ export default function RulesPage({ state }) {
           </div>
         )}
       </section>
-      <div className="rules-grid">
+      <div className="card rules-list">
         {RULES.map((r) => {
           const live = r.live(state);
           return (
-            <section key={r.id} className={`card rule ${live ? 'live' : ''}`}>
-              <header className="rule-head">
-                <span className="rule-id mono">{r.id}</span>
-                <h3>{r.title}</h3>
-                {live && <span className="rule-live"><Radio size={12} /> Live</span>}
-              </header>
-              <dl className="rule-body">
-                <dt>When</dt><dd>{r.when}</dd>
-                <dt>Then</dt><dd>{r.then}</dd>
-              </dl>
-              {live && <div className="rule-now small">{live}</div>}
+            <article key={r.id} className={`rule ${live ? 'live' : ''}`}>
+              <span className="rule-id mono">{r.id}</span>
+              <div className="rule-main">
+                <header className="rule-head">
+                  <h3>{r.title}</h3>
+                  {live && <span className="rule-live"><Radio size={12} /> Live</span>}
+                </header>
+                <dl className="rule-body">
+                  <dt>When</dt><dd>{r.when}</dd>
+                  <dt>Then</dt><dd>{r.then}</dd>
+                </dl>
+                {live && <div className="rule-now small">{live}</div>}
+              </div>
               <div className="rule-checks">
                 {byRule(r.id).map((c) => (
                   <a key={c.id} href="#testing" className={`rule-check ${c.pass ? 'ok' : 'bad'}`} title={c.title}>
@@ -149,7 +152,7 @@ export default function RulesPage({ state }) {
                 ))}
                 {checks && !byRule(r.id).length && <span className="muted small">No scenario</span>}
               </div>
-            </section>
+            </article>
           );
         })}
       </div>

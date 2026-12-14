@@ -4,10 +4,10 @@ import { DeviceIcon, LogIcon, minNeed } from '../ui.jsx';
 export function QueuePanel({ state, onSelect }) {
   const byId = Object.fromEntries(state.devices.map((d) => [d.id, d]));
   return (
-    <section className="card">
+    <section className={`card queue-panel ${state.queue.length ? 'has-items' : 'is-empty'}`}>
       <header className="card-head">
         <span className="card-title"><ListOrdered size={16} /> Waiting queue</span>
-        <span className="pill">{state.queue.length}</span>
+        <span className={`pill ${state.queue.length ? 'pill-warn' : ''}`}>{state.queue.length}</span>
       </header>
       {state.queue.length === 0 ? (
         <p className="muted small empty">No device is waiting for power.</p>
@@ -56,7 +56,7 @@ export function FeedItem({ entry: l }) {
 
 export function ActivityFeed({ log, limit = 14, title = 'Live activity' }) {
   return (
-    <section className="card">
+    <section className="card plain activity">
       <header className="card-head">
         <span className="card-title"><Activity size={16} /> {title}</span>
       </header>

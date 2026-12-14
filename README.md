@@ -40,7 +40,7 @@ The **Away & Return Home Assistant** is a web-based simulation that manages thes
 
 | Feature | Where | Rules |
 | --- | --- | --- |
-| Dashboard: mode, power gauge, climate, return plan, rooms and devices, waiting queue, upcoming schedules, live activity | Dashboard | all |
+| Dashboard: mode, power meter, climate, return plan, rooms and devices, waiting queue, upcoming schedules, live activity | Dashboard | all |
 | Power-over-time chart with the limit, the 80% line and event markers | Dashboard | R4, R7, R12 |
 | Occupancy modes: Leave Home, Return Home (Shower first / Cool first), Arrived | Dashboard, Testing Panel | R1, R5, R8 |
 | Power limit with a waiting queue; no device starts if it would exceed the limit | everywhere | R4 |
@@ -463,14 +463,14 @@ Every scenario starts from **Reset** (Testing Panel → "Reset system"): mode HO
 
 | Action | Where |
 | --- | --- |
-| Leave Home / Return Home (Shower first, Cool first) / Arrived | "Household mode" card on the Dashboard or the Testing Panel |
+| Leave Home / Return Home (Shower first, Cool first) / Arrived | "Household mode" section at the top of the Dashboard, or the Testing Panel |
 | Turn a device on or off | Its switch on the Dashboard, or the device table in the Testing Panel |
 | Inject fault / Repair | Device table in the Testing Panel, or click a device to open its drawer |
 | Skip forward N minutes | Testing Panel → Simulated clock: the +1m … +60m chips, or type N and press Go |
 | Set indoor / outdoor temperature | Testing Panel → Environment sliders (0.5 °C steps) |
 | Set the power limit | Testing Panel → Household power limit: the slider or the 2000 / 3000 / 5000 / 8000 W chips |
 | Start / end demand response | Testing Panel → Demand response event: cap, minutes, Start / End now |
-| Add, edit, delete devices; add schedules | Rooms & Devices (pencil = edit, bin = delete; Schedules card at the bottom) |
+| Add, edit, delete devices; add schedules | Rooms & Devices (pencil = edit, bin = delete; Schedules section at the bottom) |
 
 ### 4.4 Where to read the result
 
@@ -478,12 +478,12 @@ Every scenario starts from **Reset** (Testing Panel → "Reset system"): mode HO
 | --- | --- |
 | Device state (OFF, RUNNING, WAITING, FINISHING, FAULT) | Badge on the device tile and in the Testing Panel device table |
 | Level ECO / FULL | An **Eco** badge next to RUNNING means ECO; no badge means FULL |
-| Total power | The gauge in "Household power" and the pill in "Household power limit" |
-| Waiting queue | "Waiting queue" card (number of devices and their order) |
+| Total power | The large number in "Household power" (Dashboard), and the pill in "Household power limit" (Testing Panel) |
+| Waiting queue | "Waiting queue" panel (number of devices and their order) |
 | Warnings | Banners at the top of every page, plus pop-up notifications |
 | Rejected request | Red "Not allowed" notification with the message |
 | Log entries | Event Log page (search box), or "Live activity" / "What the system did" |
-| Mode, time, indoor temperature | Top bar and the Household mode and Climate cards |
+| Mode, time, indoor temperature | Top bar, and the Household mode and Climate sections of the Dashboard |
 
 ### 4.5 Scenarios
 
@@ -785,7 +785,7 @@ Nothing has to be initialized. On start, and on every Reset, the server loads `s
 | Rules | http://localhost:3000/#rules |
 | **Testing Panel** (testing interface, Self-check) | **http://localhost:3000/#testing** |
 
-All pages are also in the left sidebar. The Testing Panel runs the Self-check as soon as it opens; Section 4 explains the rest.
+All pages are also in the left sidebar (on a phone or narrow window: the tab bar at the bottom). The Testing Panel runs the Self-check as soon as it opens; Section 4 explains the rest.
 
 ### 5.6 Automated tests
 

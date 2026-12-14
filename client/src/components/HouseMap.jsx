@@ -1,3 +1,4 @@
+import { House } from 'lucide-react';
 import { DeviceIcon, RoomIcon, StateBadge, LevelBadge, Switch, JobRing, isOn, shownWatts } from '../ui.jsx';
 
 export function DeviceTile({ device: d, queuePos, run, onSelect }) {
@@ -38,28 +39,35 @@ export function DeviceTile({ device: d, queuePos, run, onSelect }) {
 }
 
 export default function HouseMap({ state, run, onSelect }) {
+  const on = state.devices.filter((d) => d.state !== 'OFF').length;
   return (
-    <div className="house">
-      {state.rooms.map((room) => {
-        const devices = state.devices.filter((d) => d.roomId === room.id);
-        const watts = devices.reduce((s, d) => s + (d.draw ?? 0), 0);
-        const active = devices.some((d) => d.state !== 'OFF');
-        return (
-          <section key={room.id} className={`room ${active ? 'active' : ''}`}>
-            <header className="room-head">
-              <span className="room-icon"><RoomIcon name={room.name} size={16} /></span>
-              <h3>{room.name}</h3>
-              <span className={`room-watts ${watts ? 'on' : ''}`}>{watts} W</span>
-            </header>
-            <div className="room-devices">
-              {devices.length === 0 && <p className="muted small empty">No devices in this room.</p>}
-              {devices.map((d) => (
-                <DeviceTile key={d.id} device={d} run={run} onSelect={onSelect} queuePos={state.queue.indexOf(d.id) + 1} />
-              ))}
-            </div>
-          </section>
-        );
-      })}
-    </div>
+    <section className="card house-panel">
+      <header className="card-head">
+        <span className="card-title"><House size={16} /> Rooms</span>
+        <span className="muted small">{on} of {state.devices.length} devices active · tap a device for details</span>
+      </header>
+      <div className="house">
+        {state.rooms.map((room) => {
+          const devices = state.devices.filter((d) => d.roomId === room.id);
+          const watts = devices.reduce((s, d) => s + (d.draw ?? 0), 0);
+          const active = devices.some((d) => d.state !== 'OFF');
+          return (
+            <section key={room.id} className={`room ${active ? 'active' : ''}`}>
+              <header className="room-head">
+                <span className="room-icon"><RoomIcon name={room.name} size={15} /></span>
+                <h3>{room.name}</h3>
+                <span className={`room-watts mono ${watts ? 'on' : ''}`}>{watts.toLocaleString()} W</span>
+              </header>
+              <div className="room-devices">
+                {devices.length === 0 && <p className="muted small empty">No devices in this room.</p>}
+                {devices.map((d) => (
+                  <DeviceTile key={d.id} device={d} run={run} onSelect={onSelect} queuePos={state.queue.indexOf(d.id) + 1} />
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </section>
   );
 }

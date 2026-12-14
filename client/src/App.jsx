@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LayoutDashboard, Settings, ScrollText, FlaskConical, Zap, WifiOff, BookOpen } from 'lucide-react';
 import { getState, send } from './api.js';
+import { MODE_META } from './ui.jsx';
 import TopBar from './components/TopBar.jsx';
 import Alerts from './components/Alerts.jsx';
 import Toasts from './components/Toasts.jsx';
@@ -12,11 +13,11 @@ import TestingPage from './pages/TestingPage.jsx';
 import RulesPage from './pages/RulesPage.jsx';
 
 const PAGES = [
-  { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
-  { id: 'config', label: 'Rooms & Devices', Icon: Settings },
-  { id: 'log', label: 'Event Log', Icon: ScrollText },
-  { id: 'rules', label: 'Rules', Icon: BookOpen },
-  { id: 'testing', label: 'Testing Panel', Icon: FlaskConical },
+  { id: 'dashboard', label: 'Dashboard', short: 'Home', hint: 'Live status of the household', Icon: LayoutDashboard },
+  { id: 'config', label: 'Rooms & Devices', short: 'Devices', hint: 'Rooms, devices and daily schedules', Icon: Settings },
+  { id: 'log', label: 'Event Log', short: 'Log', hint: 'Every decision the system made, and why', Icon: ScrollText },
+  { id: 'rules', label: 'Rules', short: 'Rules', hint: 'Behavior rules R1–R12 and what is acting now', Icon: BookOpen },
+  { id: 'testing', label: 'Testing Panel', short: 'Testing', hint: 'Reproduce scenarios and verify behavior', Icon: FlaskConical },
 ];
 
 const pageFromHash = () => {
@@ -110,29 +111,30 @@ export default function App() {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark"><Zap size={20} /></div>
+          <div className="brand-mark"><Zap size={18} strokeWidth={2.4} /></div>
           <div className="brand-text">
             <strong>Away &amp; Return</strong>
             <span>Home Assistant</span>
           </div>
         </div>
-        <nav>
+        <nav aria-label="Pages">
           {PAGES.map(({ id, label, Icon }) => (
-            <button key={id} className={`nav-item ${page === id ? 'active' : ''}`} onClick={() => go(id)}>
+            <button key={id} className={`nav-item ${page === id ? 'active' : ''}`} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined}>
               <Icon size={18} />
               <span>{label}</span>
               {id === 'log' && state && state.warnings.length > 0 && <span className="nav-dot" />}
             </button>
           ))}
         </nav>
+        {state && <SidebarStatus state={state} />}
         <div className="sidebar-foot">Group 16 · Smart Home Energy &amp; Comfort Automation</div>
       </aside>
 
       <div className="main">
-        {state && <TopBar title={current.label} state={state} run={run} />}
+        {state && <TopBar title={current.label} hint={current.hint} state={state} run={run} />}
         {offline && (
           <div className="offline">
-            <WifiOff size={16} /> Cannot reach the server. Is it running on port 3000?
+            <WifiOff size={16} /> Cannot reach the server. Is it still running? Start it with <code>npm start</code>.
           </div>
         )}
         {state ? (
@@ -149,8 +151,37 @@ export default function App() {
         )}
       </div>
 
+      <nav className="tabbar" aria-label="Pages">
+        {PAGES.map(({ id, short, Icon }) => (
+          <button key={id} className={`tab ${page === id ? 'active' : ''}`} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined}>
+            <Icon size={20} />
+            <span>{short}</span>
+            {id === 'log' && state && state.warnings.length > 0 && <span className="nav-dot" />}
+          </button>
+        ))}
+      </nav>
+
       {drawerDevice && <DeviceDrawer device={drawerDevice} state={state} run={run} onClose={() => setDrawerId(null)} />}
       <Toasts toasts={toasts} onDismiss={dismissToast} />
+    </div>
+  );
+}
+
+// Always-visible summary under the navigation (desktop).
+function SidebarStatus({ state }) {
+  const { Icon, label } = MODE_META[state.mode];
+  const pct = Math.min(100, (state.usage / state.powerLimit) * 100);
+  return (
+    <div className={`side-status ${state.highPower ? 'high' : ''}`}>
+      <div className="side-status-row">
+        <span className={`mode-chip m-${state.mode}`}><Icon size={13} /> {label}</span>
+        <span className="mono side-status-time">{state.time}</span>
+      </div>
+      <div className="side-status-power">
+        <span className="mono"><b>{state.usage.toLocaleString()}</b> / {state.powerLimit.toLocaleString()} W</span>
+        <span>{Math.round(pct)}%</span>
+      </div>
+      <div className="mini-meter"><div style={{ width: `${pct}%` }} /></div>
     </div>
   );
 }

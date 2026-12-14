@@ -14,14 +14,14 @@ export default function ClimateCard({ state }) {
 
   return (
     <section className="card climate-card">
-      <header className="card-head">
-        <span className="card-title"><Thermometer size={16} /> Climate</span>
+      <div className="eyebrow">
+        <Thermometer size={14} /> Climate
         {fan && (
           <span className={`pill ${fan.state === 'RUNNING' ? 'pill-info' : ''}`}>
             <Fan size={12} className={fan.state === 'RUNNING' ? 'spin' : ''} /> Fan {fan.state.toLowerCase()}
           </span>
         )}
-      </header>
+      </div>
       <div className="temps">
         <div className={`temp-big ${hot ? 'hot' : ''}`}>
           <span className="mono">{state.indoorTemp.toFixed(1)}</span>
@@ -43,7 +43,7 @@ export default function ClimateCard({ state }) {
         <span className="thermo-dot outdoor" style={{ left: pos(state.outdoorTemp) }} title="Outdoor" />
         <span className="thermo-dot indoor" style={{ left: pos(state.indoorTemp) }} title="Indoor" />
       </div>
-      <p className="muted small">While away, the fan starts above {on} °C and stops below {off} °C.</p>
+      <p className="muted small climate-note">While away, the fan starts above {on} °C and stops below {off} °C.</p>
     </section>
   );
 }

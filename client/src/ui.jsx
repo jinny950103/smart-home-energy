@@ -138,5 +138,5 @@ export function Modal({ title, onClose, children, wide = false }) {
   );
 }
 
-export const DEVICE_COLORS = ['#22d3ee', '#a78bfa', '#34d399', '#f472b6', '#fbbf24', '#60a5fa', '#fb923c', '#4ade80', '#e879f9', '#94a3b8'];
+export const DEVICE_COLORS = ['#0f766e', '#2563eb', '#d97706', '#be185d', '#7c3aed', '#0284c7', '#65a30d', '#ea580c', '#475569', '#a21caf'];
 export const deviceColor = (devices, id) => DEVICE_COLORS[Math.max(0, devices.findIndex((d) => d.id === id)) % DEVICE_COLORS.length];

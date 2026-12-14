@@ -128,7 +128,10 @@ export default function ConfigPage({ state, run }) {
   return (
     <>
       <section className="card">
-        <header className="card-head"><span className="card-title">Rooms</span></header>
+        <header className="card-head">
+          <span className="card-title">Rooms</span>
+          <span className="muted small">{state.rooms.length} rooms</span>
+        </header>
         <div className="room-cards">
           {state.rooms.map((r) => <RoomCard key={r.id} room={r} run={run} />)}
           <form
@@ -147,33 +150,33 @@ export default function ConfigPage({ state, run }) {
 
       <section className="card">
         <header className="card-head">
-          <span className="card-title">Devices</span>
-          <button className="btn primary sm" onClick={() => setEditing('new')} disabled={!state.rooms.length}>
+          <span className="card-title">Devices <span className="count">{state.devices.length}</span></span>
+          <button className="btn primary" onClick={() => setEditing('new')} disabled={!state.rooms.length}>
             <Plus size={14} /> Add device
           </button>
         </header>
         <div className="table-wrap">
-          <table className="dev-table">
+          <table className="dev-table stack-table">
             <thead>
               <tr><th>Device</th><th>Room</th><th>Power</th><th>Reduced</th><th>Priority</th><th>Away policy</th><th>Job</th><th>State</th><th /></tr>
             </thead>
             <tbody>
               {state.devices.map((d) => (
                 <tr key={d.id}>
-                  <td>
+                  <td className="cell-primary">
                     <span className="dev-cell">
                       <span className={`mini-icon st-${d.state}`}><DeviceIcon type={d.type} size={15} /></span>
                       {d.name}
                     </span>
                   </td>
-                  <td>{d.roomName}</td>
-                  <td className="mono">{d.power} W</td>
-                  <td className="mono">{d.ecoPower ? `${d.ecoPower} W` : <span className="muted">—</span>}</td>
-                  <td><span className={`prio p${d.priority}`}>P{d.priority}</span></td>
-                  <td className="small">{POLICIES.find(([v]) => v === d.awayPolicy)?.[1]}</td>
-                  <td>{d.jobMinutes ? `${d.jobMinutes} min` : <span className="muted">—</span>}</td>
-                  <td><StateBadge state={d.state} /></td>
-                  <td>
+                  <td data-label="Room">{d.roomName}</td>
+                  <td className="mono" data-label="Power">{d.power} W</td>
+                  <td className="mono" data-label="Reduced">{d.ecoPower ? `${d.ecoPower} W` : <span className="muted">—</span>}</td>
+                  <td data-label="Priority"><span className={`prio p${d.priority}`}>P{d.priority}</span></td>
+                  <td className="small" data-label="Away policy">{POLICIES.find(([v]) => v === d.awayPolicy)?.[1]}</td>
+                  <td data-label="Job">{d.jobMinutes ? `${d.jobMinutes} min` : <span className="muted">—</span>}</td>
+                  <td data-label="State"><StateBadge state={d.state} /></td>
+                  <td className="cell-actions">
                     <div className="row-actions">
                       <button className="icon-btn" title="Edit" onClick={() => setEditing(d.id)}><Pencil size={15} /></button>
                       <button

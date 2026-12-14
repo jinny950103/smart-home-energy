@@ -10,20 +10,23 @@ import { UpcomingSchedules } from '../components/Schedules.jsx';
 export default function Dashboard({ state, run, onSelect }) {
   return (
     <>
-      <div className="hero">
+      {/* One status band: what mode the home is in, how much power is used, and the climate. */}
+      <div className="status-band">
         <ModeCard state={state} run={run} />
         <PowerCard state={state} onSelect={onSelect} />
         <ClimateCard state={state} />
       </div>
       <PlanTimeline state={state} />
-      <PowerHistory state={state} />
       <div className="split">
-        <HouseMap state={state} run={run} onSelect={onSelect} />
-        <div className="side">
+        <div className="stack-col">
+          <HouseMap state={state} run={run} onSelect={onSelect} />
+          <PowerHistory state={state} />
+        </div>
+        <aside className="side">
           <QueuePanel state={state} onSelect={onSelect} />
           <UpcomingSchedules state={state} onSelect={onSelect} />
           <ActivityFeed log={state.log} />
-        </div>
+        </aside>
       </div>
     </>
   );
