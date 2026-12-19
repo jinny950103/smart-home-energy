@@ -11,6 +11,7 @@ import ModeCard from '../components/ModeCard.jsx';
 import { DeviceIcon, StateBadge, LevelBadge, Switch, AutoTag, shownWatts } from '../ui.jsx';
 import { FlashContext } from '../autoFlash.js';
 import { useContext } from 'react';
+import { useLanguage } from '../i18n.jsx';
 
 const SCENARIO_ICON = {
   'morning-departure': DoorOpen,
@@ -67,6 +68,7 @@ function Slider({ value, min, max, step, onCommit, format, marks = [], disabled 
 }
 
 function Scenarios({ run }) {
+  const { t } = useLanguage();
   const [list, setList] = useState([]);
   const [last, setLast] = useState(null);
   useEffect(() => {
@@ -75,8 +77,8 @@ function Scenarios({ run }) {
   return (
     <section className="card">
       <header className="card-head">
-        <span className="card-title"><FlaskConical size={16} /> Preset scenarios</span>
-        <span className="muted small">One click: resets, then sets up the situation. The clock stays paused.</span>
+        <span className="card-title"><FlaskConical size={16} /> {t('Preset scenarios')}</span>
+        <span className="muted small">{t('One click: resets, then sets up the situation. The clock stays paused.')}</span>
       </header>
       <div className="scenarios">
         {list.map((s) => {
@@ -86,15 +88,15 @@ function Scenarios({ run }) {
               key={s.id}
               className={`scenario ${last === s.id ? 'loaded' : ''}`}
               onClick={async () => {
-                if (await run('POST', `/api/sim/scenario/${s.id}`, null, `Scenario loaded: ${s.name}`)) setLast(s.id);
+                if (await run('POST', `/api/sim/scenario/${s.id}`, null, `${t('Scenario loaded:')} ${t(s.name)}`)) setLast(s.id);
               }}
             >
               <span className="scenario-icon"><Icon size={18} /></span>
               <span className="scenario-text">
-                <strong>{s.name}</strong>
-                <span className="muted small">{s.description}</span>
+                <strong>{t(s.name)}</strong>
+                <span className="muted small">{t(s.description)}</span>
               </span>
-              {last === s.id && <span className="scenario-check"><Check size={14} /> Loaded</span>}
+              {last === s.id && <span className="scenario-check"><Check size={14} /> {t('Loaded')}</span>}
             </button>
           );
         })}
@@ -104,6 +106,7 @@ function Scenarios({ run }) {
 }
 
 function SkipBox({ run }) {
+  const { t } = useLanguage();
   const [m, setM] = useState(30);
   return (
     <form
@@ -113,38 +116,39 @@ function SkipBox({ run }) {
         run('POST', '/api/sim/skip', { minutes: Number(m) });
       }}
     >
-      <span className="muted small">Skip</span>
+      <span className="muted small">{t('Skip')}</span>
       {[1, 5, 15, 30, 60].map((x) => (
         <button type="button" key={x} className="chip" onClick={() => run('POST', '/api/sim/skip', { minutes: x })}>
           +{x}m
         </button>
       ))}
       <input className="narrow" type="number" min="1" max="1440" value={m} onChange={(e) => setM(e.target.value)} />
-      <button className="btn ghost sm" type="submit"><FastForward size={14} /> Go</button>
+      <button className="btn ghost sm" type="submit"><FastForward size={14} /> {t('Go')}</button>
     </form>
   );
 }
 
 function DemandCard({ state, run }) {
+  const { t } = useLanguage();
   const [cap, setCap] = useState(2000);
   const [minutes, setMinutes] = useState(30);
   const d = state.demand;
   return (
     <section className={`card demand-card ${d ? 'active' : ''}`}>
       <header className="card-head">
-        <span className="card-title"><Factory size={16} /> Demand response event (R12)</span>
-        {d ? <span className="pill pill-warn">Active · {d.remaining} min left</span> : <span className="pill">Idle</span>}
+        <span className="card-title"><Factory size={16} /> {t('Demand response event (R12)')}</span>
+        {d ? <span className="pill pill-warn">{t('Active')} · {d.remaining} {t('min left')}</span> : <span className="pill">{t('Idle')}</span>}
       </header>
       {d ? (
         <>
           <p className="demand-now">
-            The utility asks to stay under <b className="mono">{d.cap.toLocaleString()} W</b> until <b className="mono">{d.untilTime}</b>.
-            Normal limit <span className="mono">{d.baseLimit.toLocaleString()} W</span> returns automatically.
+            {t('The utility asks to stay under')} <b className="mono">{d.cap.toLocaleString()} W</b> {t('until')} <b className="mono">{d.untilTime}</b>.
+            {t('Normal limit')} <span className="mono">{d.baseLimit.toLocaleString()} W</span> {t('returns automatically.')}
           </p>
           <div className="bar thin"><div className="bar-fill amber" style={{ width: `${100 - (d.remaining / d.minutes) * 100}%` }} /></div>
           <div className="inline">
             <button className="btn danger sm" onClick={() => run('DELETE', '/api/sim/demand', null, 'Demand response ended')}>
-              <CircleStop size={14} /> End now
+              <CircleStop size={14} /> {t('End now')}
             </button>
           </div>
         </>
@@ -156,20 +160,19 @@ function DemandCard({ state, run }) {
             run('POST', '/api/sim/demand', { cap: Number(cap), minutes: Number(minutes) }, 'Demand response started');
           }}
         >
-          <span className="muted small">Cap</span>
+          <span className="muted small">{t('Cap')}</span>
           {[1500, 2000, 3000].map((x) => (
             <button type="button" key={x} className={`chip ${Number(cap) === x ? 'on' : ''}`} onClick={() => setCap(x)}>{x.toLocaleString()} W</button>
           ))}
-          <input className="narrow" type="number" min={r(state).MIN_POWER_LIMIT} step="100" value={cap} onChange={(e) => setCap(e.target.value)} aria-label="Cap (W)" />
-          <span className="muted small">for</span>
-          <input className="narrow" type="number" min="1" max={r(state).MAX_DEMAND_MINUTES} value={minutes} onChange={(e) => setMinutes(e.target.value)} aria-label="Minutes" />
-          <span className="muted small">min</span>
-          <button className="btn primary sm" type="submit"><Factory size={14} /> Start</button>
+          <input className="narrow" type="number" min={r(state).MIN_POWER_LIMIT} step="100" value={cap} onChange={(e) => setCap(e.target.value)} aria-label={t('Cap (W)')} />
+          <span className="muted small">{t('for')}</span>
+          <input className="narrow" type="number" min="1" max={r(state).MAX_DEMAND_MINUTES} value={minutes} onChange={(e) => setMinutes(e.target.value)} aria-label={t('Minutes')} />
+          <span className="muted small">{t('min')}</span>
+          <button className="btn primary sm" type="submit"><Factory size={14} /> {t('Start')}</button>
         </form>
       )}
       <p className="muted small">
-        The limit drops to the cap: devices with a reduced level switch to it first (R11), then the lowest-priority devices pause (R4). Manual limit
-        changes are blocked until the event ends; then the normal limit returns and paused devices resume.
+        {t('The limit drops to the cap: devices with a reduced level switch to it first (R11), then the lowest-priority devices pause (R4). Manual limit changes are blocked until the event ends; then the normal limit returns and paused devices resume.')}
       </p>
     </section>
   );
@@ -178,6 +181,7 @@ const r = (state) => state.rules;
 
 // Exact value, for boundary tests (the API accepts 500–20000 W; anything else is rejected with a reason).
 function LimitInput({ state, run }) {
+  const { t } = useLanguage();
   const [v, setV] = useState(state.powerLimit);
   useEffect(() => setV(state.powerLimit), [state.powerLimit]);
   return (
@@ -188,23 +192,24 @@ function LimitInput({ state, run }) {
         run('POST', '/api/sim/power-limit', { limit: Number(v) }, `Power limit set to ${Number(v).toLocaleString()} W`);
       }}
     >
-      <input className="narrow" type="number" step="1" value={v} disabled={!!state.demand} onChange={(e) => setV(e.target.value)} aria-label="Exact power limit (W)" />
-      <button className="btn sm" type="submit" disabled={!!state.demand}>Set W</button>
+      <input className="narrow" type="number" step="1" value={v} disabled={!!state.demand} onChange={(e) => setV(e.target.value)} aria-label={t('Exact power limit (W)')} />
+      <button className="btn sm" type="submit" disabled={!!state.demand}>{t('Set W')}</button>
     </form>
   );
 }
 
 function DeviceMatrix({ state, run, onSelect }) {
+  const { t } = useLanguage();
   const flashes = useContext(FlashContext);
   return (
     <section className="card">
       <header className="card-head">
-        <span className="card-title"><Wrench size={16} /> Devices · manual control &amp; faults</span>
+        <span className="card-title"><Wrench size={16} /> {t('Devices · manual control & faults')}</span>
       </header>
       <div className="table-wrap">
         <table className="dev-table stack-table">
           <thead>
-            <tr><th>Device</th><th>Power</th><th>State</th><th>Remaining</th><th>On / off</th><th>Fault</th></tr>
+            <tr><th>{t('Device')}</th><th>{t('Power')}</th><th>{t('State')}</th><th>{t('Remaining')}</th><th>{t('On / off')}</th><th>{t('Fault')}</th></tr>
           </thead>
           <tbody>
             {state.devices.map((d) => {
@@ -214,27 +219,27 @@ function DeviceMatrix({ state, run, onSelect }) {
                   <td className="cell-primary">
                     <button className="link dev-cell" onClick={() => onSelect(d.id)}>
                       <span className={`mini-icon st-${d.state}`}><DeviceIcon type={d.type} size={15} /></span>
-                      {d.name}
+                      {t(d.name)}
                     </button>
                     <AutoTag flash={flashes[d.id]} />
                   </td>
-                  <td className="mono" data-label="Power">{shownWatts(d)} W</td>
-                  <td data-label="State"><span className="inline tight"><StateBadge state={d.state} /><LevelBadge device={d} /></span></td>
-                  <td className="mono" data-label="Remaining">{d.remaining != null ? `${d.remaining} min` : <span className="muted">—</span>}</td>
-                  <td data-label="On / off">
+                  <td className="mono" data-label={t('Power')}>{shownWatts(d)} W</td>
+                  <td data-label={t('State')}><span className="inline tight"><StateBadge state={d.state} /><LevelBadge device={d} /></span></td>
+                  <td className="mono" data-label={t('Remaining')}>{d.remaining != null ? `${d.remaining} ${t('min')}` : <span className="muted">—</span>}</td>
+                  <td data-label={t('On / off')}>
                     <Switch
                       checked={checked}
                       pending={d.state === 'WAITING'}
                       disabled={d.state === 'FAULT'}
                       onToggle={(next) => run('POST', `/api/devices/${d.id}/${next ? 'on' : 'off'}`)}
-                      label={`Toggle ${d.name}`}
+                      label={t('Toggle {name}', { name: t(d.name) })}
                     />
                   </td>
-                  <td data-label="Fault">
+                  <td data-label={t('Fault')}>
                     {d.state === 'FAULT' ? (
-                      <button className="btn ok sm" onClick={() => run('POST', `/api/sim/devices/${d.id}/repair`, null, `${d.name} repaired`)}>Repair</button>
+                      <button className="btn ok sm" onClick={() => run('POST', `/api/sim/devices/${d.id}/repair`, null, `${t(d.name)} ${t('repaired')}`)}>{t('Repair')}</button>
                     ) : (
-                      <button className="btn danger sm" onClick={() => run('POST', `/api/sim/devices/${d.id}/fault`)}>Inject fault</button>
+                      <button className="btn danger sm" onClick={() => run('POST', `/api/sim/devices/${d.id}/fault`)}>{t('Inject fault')}</button>
                     )}
                   </td>
                 </tr>
@@ -248,21 +253,21 @@ function DeviceMatrix({ state, run, onSelect }) {
 }
 
 export default function TestingPage({ state, run, onSelect }) {
+  const { t } = useLanguage();
   const r = state.rules;
   const usagePct = Math.round((state.usage / state.powerLimit) * 100);
   return (
     <>
       <section className="test-hero">
         <div>
-          <span className="eyebrow"><FlaskConical size={14} /> For the TA</span>
-          <h2>Testing &amp; simulation</h2>
+          <span className="eyebrow"><FlaskConical size={14} /> {t('For the TA')}</span>
+          <h2>{t('Testing & simulation')}</h2>
           <p className="muted">
-            Start from <b>Reset</b>, set up a situation, then watch the result in the queue and activity on the right.
-            The self-check below runs every Testing Guide scenario automatically.
+            {t('Start from Reset, set up a situation, then watch the result in the queue and activity on the right. The self-check below runs every Testing Guide scenario automatically.')}
           </p>
         </div>
         <button className="btn primary lg" onClick={() => run('POST', '/api/sim/reset', null, 'System reset to initial state')}>
-          <RotateCcw size={16} /> Reset system
+          <RotateCcw size={16} /> {t('Reset system')}
         </button>
       </section>
 
@@ -274,19 +279,19 @@ export default function TestingPage({ state, run, onSelect }) {
         <div className="stack-col">
           <section className="card controls">
             <header className="card-head">
-              <span className="card-title"><Gauge size={16} /> Simulation controls</span>
+              <span className="card-title"><Gauge size={16} /> {t('Simulation controls')}</span>
             </header>
             <div className="control-grid">
               <div className="control">
-                <h4><Clock size={14} /> Simulated clock</h4>
+                <h4><Clock size={14} /> {t('Simulated clock')}</h4>
                 <ClockControls state={state} run={run} />
                 <SkipBox run={run} />
-                <p className="muted small">1 tick = 1 simulated minute · ×1 = 1 tick/s · ×10 = 10 ticks/s</p>
+                <p className="muted small">{t('1 tick = 1 simulated minute · ×1 = 1 tick/s · ×10 = 10 ticks/s')}</p>
               </div>
 
               <div className="control">
-                <h4><Thermometer size={14} /> Environment</h4>
-                <label className="slider-label">Indoor</label>
+                <h4><Thermometer size={14} /> {t('Environment')}</h4>
+                <label className="slider-label">{t('Indoor')}</label>
                 <Slider
                   value={state.indoorTemp}
                   min={15}
@@ -296,7 +301,7 @@ export default function TestingPage({ state, run, onSelect }) {
                   format={(v) => `${Number(v).toFixed(1)} °C`}
                   onCommit={(v) => run('POST', '/api/sim/temperature', { indoor: v })}
                 />
-                <label className="slider-label">Outdoor</label>
+                <label className="slider-label">{t('Outdoor')}</label>
                 <Slider
                   value={state.outdoorTemp}
                   min={15}
@@ -305,13 +310,13 @@ export default function TestingPage({ state, run, onSelect }) {
                   format={(v) => `${Number(v).toFixed(1)} °C`}
                   onCommit={(v) => run('POST', '/api/sim/temperature', { outdoor: v })}
                 />
-                <p className="muted small">Marks: fan stops below {r.FAN_OFF_BELOW} °C, starts above {r.FAN_ON_ABOVE} °C (AWAY only).</p>
+                <p className="muted small">{t('Marks: fan stops below {off} °C, starts above {on} °C (AWAY only).', { off: r.FAN_OFF_BELOW, on: r.FAN_ON_ABOVE })}</p>
               </div>
 
               <div className="control control-wide">
                 <h4>
-                  <Zap size={14} /> Household power limit
-                  <span className={`pill ${state.highPower ? 'pill-warn' : 'pill-ok'}`}>{state.usage.toLocaleString()} W used · {usagePct}%</span>
+                  <Zap size={14} /> {t('Household power limit')}
+                  <span className={`pill ${state.highPower ? 'pill-warn' : 'pill-ok'}`}>{state.usage.toLocaleString()} W {t('used')} · {usagePct}%</span>
                 </h4>
                 <Slider
                   value={state.powerLimit}
@@ -333,8 +338,8 @@ export default function TestingPage({ state, run, onSelect }) {
                 </div>
                 <p className="muted small">
                   {state.demand
-                    ? 'Locked while the demand response event is active (R12).'
-                    : 'Lowering the limit below current usage first switches devices with a reduced level to it (R11), then pauses the lowest-priority devices into the waiting queue.'}
+                  ? t('Locked while the demand response event is active (R12).')
+                  : t('Lowering the limit below current usage first switches devices with a reduced level to it (R11), then pauses the lowest-priority devices into the waiting queue.')}
                 </p>
               </div>
             </div>

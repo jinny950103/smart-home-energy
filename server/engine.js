@@ -22,6 +22,7 @@ export const RULES = {
   MIN_POWER_LIMIT: 500,
   MAX_POWER_LIMIT: 20000,
   MAX_SKIP_MINUTES: 1440,
+  MAX_TIMED_RUN_MINUTES: 1440,
   LOG_LIMIT: 500,
   HISTORY_MINUTES: 240, // power history kept for the chart (simulated minutes)
   MAX_SCHEDULES: 30,
@@ -99,6 +100,7 @@ export class HomeEngine {
       jobTotal: null,
       queuedSeq: null,
       waitJob: null,
+      waitForDeviceId: null,
       startedSeq: null,
       note: '',
     };
@@ -228,33 +230,37 @@ export class HomeEngine {
     d.jobTotal = job ?? null;
     d.queuedSeq = null;
     d.waitJob = null;
+    d.waitForDeviceId = null;
     d.startedSeq = ++this.seq;
     d.note = reason;
     this.#log('DEVICE', { device: d, decision: level === 'ECO' ? 'Started at reduced level' : 'Started', reason });
   }
 
-  #enqueue(d, job, reason) {
+  #enqueue(d, job, reason, waitForDeviceId = null) {
     d.state = 'WAITING';
     d.level = null;
     d.remaining = null;
     d.jobTotal = job ?? null;
     d.queuedSeq = ++this.seq;
     d.waitJob = job ?? null;
+    d.waitForDeviceId = waitForDeviceId;
     d.note = reason;
     this.#log('QUEUE', { device: d, decision: 'Waiting', reason });
   }
 
   #setOff(d, reason, { type = 'DEVICE', decision = 'Turned off', level = 'INFO' } = {}) {
     const released = isPowered(d);
+    const hasDependents = this.devices.some((device) => device.waitForDeviceId === d.id);
     d.state = 'OFF';
     d.level = null;
     d.remaining = null;
     d.jobTotal = null;
     d.queuedSeq = null;
     d.waitJob = null;
+    d.waitForDeviceId = null;
     d.note = reason;
     this.#log(type, { device: d, decision, reason, level });
-    if (released) this.#processQueue();
+    if (released || hasDependents) this.#processQueue();
   }
 
   // R4: try to start a device; queue it if it does not fit.
@@ -290,6 +296,11 @@ export class HomeEngine {
     if (this.#deferQueue) return;
     for (const d of this.queueOrder()) {
       if (d.state !== 'WAITING') continue;
+      if (d.waitForDeviceId) {
+        const predecessor = this.devices.find((device) => device.id === d.waitForDeviceId);
+        if (predecessor && ['RUNNING', 'FINISHING', 'WAITING'].includes(predecessor.state)) continue;
+        d.waitForDeviceId = null;
+      }
       const avail = this.available();
       if (d.power <= avail) {
         this.#start(d, d.waitJob, `Power released; started from the waiting queue (${avail} W available)`);
@@ -639,13 +650,30 @@ export class HomeEngine {
 
   // ───────────────────────── manual device control ─────────────────────────
 
-  turnOn(id) {
+  turnOn(id, minutes = undefined, afterDeviceId = undefined) {
     return this.#act(() => {
       const d = this.device(id);
+      const predecessor = afterDeviceId === undefined ? null : this.device(afterDeviceId);
+      if (minutes !== undefined && (!Number.isInteger(minutes) || minutes < 1 || minutes > RULES.MAX_TIMED_RUN_MINUTES)) {
+        throw new RuleError(`Timed run must be an integer between 1 and ${RULES.MAX_TIMED_RUN_MINUTES} minutes`);
+      }
+      if (predecessor && (!Number.isInteger(minutes) || predecessor.id === d.id)) {
+        throw new RuleError('A queued timed run must depend on a different device and include a valid duration');
+      }
       if (d.state === 'FAULT') throw this.#reject(`${d.name} is in FAULT; repair it before turning it on`, d);
       if (d.state !== 'OFF') throw new RuleError(`${d.name} is already ${d.state}`);
       if (this.#isPlanDevice(d)) this.#cancelPlan(`User manually controlled ${d.name}`);
-      return this.#request(d, { reason: 'User turned it on' });
+      if (predecessor?.state === 'FAULT') {
+        throw new RuleError(`${predecessor.name} is in FAULT and cannot be waited on`);
+      }
+      if (predecessor && ['RUNNING', 'FINISHING', 'WAITING'].includes(predecessor.state)) {
+        if (minNeed(d) > this.powerLimit) throw this.#reject(this.#tooBig(d), d);
+        return this.#enqueue(d, minutes, `Waiting for ${predecessor.name} to finish`, predecessor.id);
+      }
+      return this.#request(d, {
+        job: minutes ?? d.jobMinutes,
+        reason: minutes === undefined ? 'User turned it on' : `User turned it on for ${minutes} minutes`,
+      });
     });
   }
 
@@ -669,12 +697,14 @@ export class HomeEngine {
       if (d.state === 'FAULT') throw new RuleError(`${d.name} is already in FAULT`);
       const was = d.state;
       const released = isPowered(d);
+      const hasDependents = this.devices.some((device) => device.waitForDeviceId === d.id);
       d.state = 'FAULT';
       d.level = null;
       d.remaining = null;
       d.jobTotal = null;
       d.queuedSeq = null;
       d.waitJob = null;
+      d.waitForDeviceId = null;
       d.note = was === 'WAITING' ? 'Failed while waiting; removed from the queue' : 'Failed; power cut';
       const urgent = d.type === 'fridge';
       this.#log('FAULT', {
@@ -684,7 +714,7 @@ export class HomeEngine {
         level: urgent ? 'URGENT' : 'WARNING',
       });
       this.#planOnDeviceLost(d, 'failed');
-      if (released) this.#processQueue();
+      if (released || hasDependents) this.#processQueue();
     });
   }
 
@@ -939,6 +969,7 @@ export class HomeEngine {
     return this.#act(() => {
       const d = this.device(id);
       const released = isPowered(d);
+      const hasDependents = this.devices.some((device) => device.waitForDeviceId === d.id);
       this.devices = this.devices.filter((x) => x.id !== id);
       this.#log('CONFIG', {
         device: d,
@@ -951,7 +982,7 @@ export class HomeEngine {
         this.schedules = this.schedules.filter((x) => x.deviceId !== id);
         this.#log('CONFIG', { device: d, decision: 'Schedules removed', reason: `${removed} schedule(s) of the deleted device` });
       }
-      if (released) this.#processQueue();
+      if (released || hasDependents) this.#processQueue();
     });
   }
 

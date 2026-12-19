@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { HomeEngine, RuleError } from './engine.js';
 import { SCENARIOS, runScenario } from './scenarios.js';
 import { runChecks, loadCheck } from './checks.js';
+import { AssistantError, assistantStatus, interpretRequest } from './assistant.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const initialFile = process.env.INITIAL_STATE ?? path.join(here, 'data', 'initial-state.json');
@@ -41,6 +42,20 @@ const handle = (fn) => (req, res) => {
 };
 
 app.get('/api/state', (req, res) => res.json(engine.getState()));
+app.get('/api/assistant/status', (req, res) => res.json(assistantStatus()));
+app.post('/api/assistant/interpret', async (req, res) => {
+  try {
+    const result = await interpretRequest(req.body?.text, engine.getState(), { history: req.body?.history });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    if (err instanceof AssistantError) {
+      res.status(err.status).json({ ok: false, error: err.message });
+      return;
+    }
+    console.error(err);
+    res.status(500).json({ ok: false, error: '無法處理 AI 指令。' });
+  }
+});
 app.get('/api/scenarios', (req, res) =>
   res.json(SCENARIOS.map(({ id, name, description }) => ({ id, name, description }))),
 );
@@ -51,7 +66,7 @@ app.post('/api/mode/return', handle((req) => engine.returnHome(req.body?.prefere
 app.post('/api/mode/arrive', handle(() => engine.arrive()));
 
 // Devices
-app.post('/api/devices/:id/on', handle((req) => engine.turnOn(req.params.id)));
+app.post('/api/devices/:id/on', handle((req) => engine.turnOn(req.params.id, req.body?.minutes, req.body?.afterDeviceId)));
 app.post('/api/devices/:id/off', handle((req) => engine.turnOff(req.params.id)));
 app.post('/api/devices', handle((req) => engine.addDevice(req.body ?? {})));
 app.put('/api/devices/:id', handle((req) => engine.updateDevice(req.params.id, req.body ?? {})));

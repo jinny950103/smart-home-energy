@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { HomeEngine, RuleError } from '../engine.js';
+import { HomeEngine, RuleError, RULES } from '../engine.js';
 import { runScenario, SCENARIOS } from '../scenarios.js';
 import { runChecks, CHECKS, loadCheck } from '../checks.js';
 
@@ -19,6 +19,46 @@ test('reset state', () => {
   assert.equal(e.indoorTemp, 26);
   assert.equal(e.outdoorTemp, 30);
   assert.equal(e.clock.paused, true);
+});
+
+test('a timed manual run stays on until its countdown finishes', () => {
+  const e = fresh();
+  e.turnOn('light-living', 30);
+  assert.equal(st(e, 'light-living'), 'RUNNING');
+  assert.equal(e.device('light-living').remaining, 30);
+  assert.equal(e.device('light-living').jobTotal, 30);
+
+  e.skip(29);
+  assert.equal(st(e, 'light-living'), 'RUNNING');
+  assert.equal(e.device('light-living').remaining, 1);
+  e.skip(1);
+  assert.equal(st(e, 'light-living'), 'OFF');
+  assert.ok(logHas(e, 'Job finished; turned off.'));
+});
+
+test('a dependent timed run waits even when enough power is available', () => {
+  const e = fresh();
+  e.turnOn('light-living', 30);
+  e.turnOn('light-bedroom', 50, 'light-living');
+  assert.equal(st(e, 'light-living'), 'RUNNING');
+  assert.equal(st(e, 'light-bedroom'), 'WAITING');
+  assert.equal(e.device('light-bedroom').waitForDeviceId, 'light-living');
+  assert.deepEqual(e.getState().queue, ['light-bedroom']);
+
+  e.skip(29);
+  assert.equal(st(e, 'light-bedroom'), 'WAITING');
+  e.skip(1);
+  assert.equal(st(e, 'light-living'), 'OFF');
+  assert.equal(st(e, 'light-bedroom'), 'RUNNING');
+  assert.equal(e.device('light-bedroom').remaining, 50);
+  e.skip(50);
+  assert.equal(st(e, 'light-bedroom'), 'OFF');
+});
+
+test('timed manual runs reject invalid durations', () => {
+  const e = fresh();
+  assert.throws(() => e.turnOn('light-living', 0), RuleError);
+  assert.throws(() => e.turnOn('light-living', RULES.MAX_TIMED_RUN_MINUTES + 1), RuleError);
 });
 
 test('T1 leaving home (R1, R2)', () => {
