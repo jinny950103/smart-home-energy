@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, CircleCheck, CircleX, Radio } from 'lucide-react';
 import { getJSON } from '../api.js';
+import { useLanguage } from '../i18n.jsx';
 
 // The behaviour rules as the specification states them, with what each one is doing right now.
 const RULES = [
@@ -103,6 +104,7 @@ const RULES = [
 ];
 
 export default function RulesPage({ state }) {
+  const { t } = useLanguage();
   const [checks, setChecks] = useState(null);
   useEffect(() => {
     getJSON('/api/checks').then(setChecks).catch(() => setChecks(null));
@@ -113,17 +115,16 @@ export default function RulesPage({ state }) {
     <>
       <section className="rules-hero">
         <div>
-          <span className="eyebrow"><BookOpen size={14} /> Specification</span>
-          <h2>Behavior rules</h2>
+          <span className="eyebrow"><BookOpen size={14} /> {t('Specification')}</span>
+          <h2>{t('Behavior rules')}</h2>
           <p className="muted">
-            Every rule the system follows, as written in the specification. <b>Live</b> marks rules acting right now; the chips are the
-            Testing Guide scenarios that verify each rule (green = passing). Open the Testing Panel to run or load them.
+            {t('Every rule the system follows, as written in the specification. Live marks rules acting right now; the chips are the Testing Guide scenarios that verify each rule (green = passing). Open the Testing Panel to run or load them.')}
           </p>
         </div>
         {checks && (
           <div className={`rules-score ${checks.passed === checks.total ? 'ok' : 'bad'}`}>
             <strong className="mono">{checks.passed}/{checks.total}</strong>
-            <span className="small">scenarios pass</span>
+            <span className="small">{t('scenarios pass')}</span>
           </div>
         )}
       </section>
@@ -135,12 +136,12 @@ export default function RulesPage({ state }) {
               <span className="rule-id mono">{r.id}</span>
               <div className="rule-main">
                 <header className="rule-head">
-                  <h3>{r.title}</h3>
-                  {live && <span className="rule-live"><Radio size={12} /> Live</span>}
+                  <h3>{t(r.title)}</h3>
+                  {live && <span className="rule-live"><Radio size={12} /> {t('Live')}</span>}
                 </header>
                 <dl className="rule-body">
-                  <dt>When</dt><dd>{r.when}</dd>
-                  <dt>Then</dt><dd>{r.then}</dd>
+                  <dt>{t('When')}</dt><dd>{r.when}</dd>
+                  <dt>{t('Then')}</dt><dd>{r.then}</dd>
                 </dl>
                 {live && <div className="rule-now small">{live}</div>}
               </div>
@@ -150,7 +151,7 @@ export default function RulesPage({ state }) {
                     {c.pass ? <CircleCheck size={12} /> : <CircleX size={12} />} {c.id}
                   </a>
                 ))}
-                {checks && !byRule(r.id).length && <span className="muted small">No scenario</span>}
+                {checks && !byRule(r.id).length && <span className="muted small">{t('No scenario')}</span>}
               </div>
             </article>
           );

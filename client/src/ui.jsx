@@ -5,6 +5,7 @@ import {
   TriangleAlert, ScrollText, Sparkles, X, CalendarClock, Gauge,
 } from 'lucide-react';
 import { useEscape } from './hooks.js';
+import { useLanguage } from './i18n.jsx';
 
 export const DEVICE_ICON = {
   fridge: Refrigerator,
@@ -67,19 +68,22 @@ export const STATE_LABEL = {
 
 // Remounts (and pops) whenever the state changes.
 export function StateBadge({ state }) {
-  return <span key={state} className={`badge st-${state} badge-pop`}>{STATE_LABEL[state]}</span>;
+  const { t } = useLanguage();
+  return <span key={state} className={`badge st-${state} badge-pop`}>{t(STATE_LABEL[state])}</span>;
 }
 
 // "Auto · R4" tag shown for a moment when a rule changed the device (see autoFlash.js).
 export function AutoTag({ flash }) {
+  const { t } = useLanguage();
   if (!flash) return null;
-  return <span key={flash.seq} className={`auto-tag tone-${flash.tone}`} title="Changed by the system, not by you">{flash.text}</span>;
+  return <span key={flash.seq} className={`auto-tag tone-${flash.tone}`} title={t('Changed by the system, not by you')}>{flash.text}</span>;
 }
 
 // R11: shown next to the state when a device runs at its reduced level.
 export function LevelBadge({ device: d }) {
+  const { t } = useLanguage();
   if (d.level !== 'ECO' || !(d.state === 'RUNNING' || d.state === 'FINISHING')) return null;
-  return <span className="badge lvl-eco" title={`Reduced level: ${d.ecoPower} W instead of ${d.power} W (R11)`}>Eco</span>;
+  return <span className="badge lvl-eco" title={t('Reduced level: {eco} W instead of {power} W (R11)', { eco: d.ecoPower, power: d.power })}>{t('Eco')}</span>;
 }
 
 // Watts a device draws now (reduced level counts), or its full power when off.
@@ -131,13 +135,14 @@ export function JobRing({ remaining, total, size = 52 }) {
 }
 
 export function Modal({ title, onClose, children, wide = false }) {
+  const { t } = useLanguage();
   useEscape(onClose);
   return (
     <div className="overlay" onMouseDown={onClose}>
       <div className={`modal ${wide ? 'wide' : ''}`} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
         <div className="modal-head">
           <h3>{title}</h3>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <button className="icon-btn" onClick={onClose} aria-label={t('Close')}><X size={18} /></button>
         </div>
         {children}
       </div>

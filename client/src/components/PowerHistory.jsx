@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Activity, House, Wrench, CalendarClock, Car, ListOrdered, Factory } from 'lucide-react';
+import { useLanguage } from '../i18n.jsx';
 
 const WINDOWS = [60, 120, 240];
 const H = 230;
@@ -33,6 +34,7 @@ function stepPath(points, x, y, key, endMinute) {
 }
 
 export default function PowerHistory({ state }) {
+  const { t } = useLanguage();
   const [win, setWin] = useState(120);
   const [hover, setHover] = useState(null);
   const wrap = useRef(null);
@@ -112,10 +114,10 @@ export default function PowerHistory({ state }) {
   return (
     <section className="card history-card">
       <header className="card-head">
-        <span className="card-title"><Activity size={16} /> Household power over time</span>
+        <span className="card-title"><Activity size={16} /> {t('Household power over time')}</span>
         <div className="history-meta">
-          <span className="muted small">Peak <b className="mono">{peak.toLocaleString()} W</b></span>
-          <div className="seg" role="group" aria-label="Time window">
+          <span className="muted small">{t('Peak')} <b className="mono">{peak.toLocaleString()} W</b></span>
+          <div className="seg" role="group" aria-label={t('Time window')}>
             {WINDOWS.map((w) => (
               <button key={w} className={win === w ? 'on' : ''} onClick={() => setWin(w)}>{w / 60}h</button>
             ))}
@@ -127,7 +129,7 @@ export default function PowerHistory({ state }) {
           width={W}
           height={H}
           role="img"
-          aria-label={`Household power from ${fmtMinute(x0)} to ${fmtMinute(now)}: now ${last?.usage ?? 0} W, peak ${peak} W, limit ${state.powerLimit} W`}
+          aria-label={t('Household power from {start} to {end}: now {usage} W, peak {peak} W, limit {limit} W', { start: fmtMinute(x0), end: fmtMinute(now), usage: last?.usage ?? 0, peak, limit: state.powerLimit })}
           onMouseMove={onMove}
           onMouseLeave={() => setHover(null)}
         >
@@ -157,7 +159,7 @@ export default function PowerHistory({ state }) {
           <path d={usageLine} className="h-usage" />
 
           {last && <circle cx={x(now)} cy={y(last.usage)} r={4} className="h-now" />}
-          <text x={PAD.left + iw + 6} y={labelY.limit} className="h-ref-label limit">Limit</text>
+          <text x={PAD.left + iw + 6} y={labelY.limit} className="h-ref-label limit">{t('Limit')}</text>
           <text x={PAD.left + iw + 6} y={labelY.warn} className="h-ref-label warn">80%</text>
 
           {events.map((ev) => (
@@ -174,7 +176,7 @@ export default function PowerHistory({ state }) {
         {hover && (
           <div className="h-tip" style={{ left: Math.min(Math.max(hover.px, 90), W - 120) }}>
             <div className="mono small muted">{fmtMinute(hover.m)}</div>
-            <div><b className="mono">{hover.p.usage.toLocaleString()} W</b> <span className="muted small">of {hover.p.limit.toLocaleString()} W</span></div>
+            <div><b className="mono">{hover.p.usage.toLocaleString()} W</b> <span className="muted small">{t('of {limit} W', { limit: hover.p.limit.toLocaleString() })}</span></div>
             {hover.evs.slice(0, 3).map((ev) => (
               <div key={ev.id} className="h-tip-ev small">
                 <ev.Icon size={12} /> {ev.deviceName ? `${ev.deviceName}: ` : ''}{ev.decision}
@@ -184,15 +186,15 @@ export default function PowerHistory({ state }) {
         )}
       </div>
       <div className="history-legend small muted">
-        <span><i className="key usage" /> Usage</span>
-        <span><i className="key limit" /> Power limit</span>
-        <span><i className="key warn" /> 80% warning line</span>
-        <span><i className="dot ev-mode" /> Mode change</span>
-        <span><i className="dot ev-plan" /> Return plan</span>
-        <span><i className="dot ev-schedule" /> Schedule</span>
-        <span><i className="dot ev-fault" /> Fault</span>
-        <span><i className="dot ev-shed" /> Load shedding</span>
-        <span><i className="dot ev-demand" /> Demand response</span>
+        <span><i className="key usage" /> {t('Usage')}</span>
+        <span><i className="key limit" /> {t('Power limit')}</span>
+        <span><i className="key warn" /> {t('80% warning line')}</span>
+        <span><i className="dot ev-mode" /> {t('Mode change')}</span>
+        <span><i className="dot ev-plan" /> {t('Return plan')}</span>
+        <span><i className="dot ev-schedule" /> {t('Schedule')}</span>
+        <span><i className="dot ev-fault" /> {t('Fault')}</span>
+        <span><i className="dot ev-shed" /> {t('Load shedding')}</span>
+        <span><i className="dot ev-demand" /> {t('Demand response')}</span>
       </div>
     </section>
   );
