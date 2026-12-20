@@ -2,6 +2,7 @@ import { X, Wrench, Zap, Power } from 'lucide-react';
 import { useEscape } from '../hooks.js';
 import { DeviceIcon, StateBadge, LevelBadge, JobRing, minNeed } from '../ui.jsx';
 import { FeedItem } from './Feeds.jsx';
+import { useLanguage } from '../i18n.jsx';
 
 const POLICY_TEXT = {
   KEEP: 'Keeps running when everyone leaves.',
@@ -11,6 +12,7 @@ const POLICY_TEXT = {
 };
 
 export default function DeviceDrawer({ device: d, state, run, onClose }) {
+  const { t } = useLanguage();
   useEscape(onClose);
   const history = state.log.filter((l) => l.deviceId === d.id).slice(0, 12);
   const queuePos = state.queue.indexOf(d.id) + 1;
@@ -27,49 +29,49 @@ export default function DeviceDrawer({ device: d, state, run, onClose }) {
             </div>
           </div>
           <div>
-            <h2>{d.name}</h2>
+            <h2>{t(d.name)}</h2>
             <span className="muted small">{room?.name ?? '—'}</span>
             <div className="inline tight"><StateBadge state={d.state} /><LevelBadge device={d} /></div>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <button className="icon-btn" onClick={onClose} aria-label={t('Close')}><X size={18} /></button>
         </header>
 
         {d.note && <div className={`reason st-${d.state}`}>{d.note}</div>}
 
         <dl className="facts">
-          <div><dt>Power</dt><dd className="mono">{d.power} W{d.ecoPower ? <span className="muted small"> · reduced level {d.ecoPower} W (R11)</span> : ''}</dd></div>
-          {d.draw > 0 && <div><dt>Drawing now</dt><dd className="mono">{d.draw} W{d.level === 'ECO' ? ' (reduced level)' : ''}</dd></div>}
-          <div><dt>Priority</dt><dd>{d.priority} <span className="muted small">(1 = highest)</span></dd></div>
-          <div><dt>Away policy</dt><dd>{d.awayPolicy}<div className="muted small">{POLICY_TEXT[d.awayPolicy]}</div></dd></div>
-          <div><dt>Job length</dt><dd>{d.jobMinutes ? `${d.jobMinutes} min` : 'Continuous'}</dd></div>
-          {d.remaining != null && <div><dt>Remaining</dt><dd className="mono">{d.remaining} min</dd></div>}
-          {queuePos > 0 && <div><dt>Queue</dt><dd>#{queuePos} — waiting for {minNeed(d) - state.available} W more</dd></div>}
+          <div><dt>{t('Power')}</dt><dd className="mono">{d.power} W{d.ecoPower ? <span className="muted small"> · {t('reduced level')} {d.ecoPower} W (R11)</span> : ''}</dd></div>
+          {d.draw > 0 && <div><dt>{t('Drawing now')}</dt><dd className="mono">{d.draw} W{d.level === 'ECO' ? ` (${t('reduced level')})` : ''}</dd></div>}
+          <div><dt>{t('Priority')}</dt><dd>{d.priority} <span className="muted small">{t('(1 = highest)')}</span></dd></div>
+          <div><dt>{t('Away policy')}</dt><dd>{t(d.awayPolicy)}<div className="muted small">{t(POLICY_TEXT[d.awayPolicy])}</div></dd></div>
+          <div><dt>{t('Job length')}</dt><dd>{d.jobMinutes ? `${d.jobMinutes} ${t('min')}` : t('Continuous')}</dd></div>
+          {d.remaining != null && <div><dt>{t('Remaining')}</dt><dd className="mono">{d.remaining} {t('min')}</dd></div>}
+          {queuePos > 0 && <div><dt>{t('Queue')}</dt><dd>{t('#{position} — waiting for {watts} W more', { position: queuePos, watts: minNeed(d) - state.available })}</dd></div>}
         </dl>
 
         <div className="drawer-actions">
           <button className="btn primary" disabled={d.state !== 'OFF'} onClick={() => run('POST', `/api/devices/${d.id}/on`)}>
-            <Zap size={14} /> Turn on
+            <Zap size={14} /> {t('Turn on')}
           </button>
           <button className="btn ghost" disabled={d.state === 'OFF' || d.state === 'FAULT'} onClick={() => run('POST', `/api/devices/${d.id}/off`)}>
-            <Power size={14} /> {d.state === 'WAITING' ? 'Cancel' : 'Turn off'}
+            <Power size={14} /> {t(d.state === 'WAITING' ? 'Cancel' : 'Turn off')}
           </button>
         </div>
         <div className="drawer-sim">
-          <span className="muted small">Simulation</span>
+          <span className="muted small">{t('Simulation')}</span>
           {d.state === 'FAULT' ? (
             <button className="btn ok" onClick={() => run('POST', `/api/sim/devices/${d.id}/repair`, null, `${d.name} repaired`)}>
-              <Wrench size={14} /> Repair
+              <Wrench size={14} /> {t('Repair')}
             </button>
           ) : (
             <button className="btn danger" onClick={() => run('POST', `/api/sim/devices/${d.id}/fault`)}>
-              <Wrench size={14} /> Inject fault
+              <Wrench size={14} /> {t('Inject fault')}
             </button>
           )}
         </div>
 
-        <h4>History</h4>
+        <h4>{t('History')}</h4>
         <ul className="feed">
-          {history.length ? history.map((l) => <FeedItem key={l.id} entry={l} />) : <li className="muted small">No events yet.</li>}
+          {history.length ? history.map((l) => <FeedItem key={l.id} entry={l} />) : <li className="muted small">{t('No events yet.')}</li>}
         </ul>
       </aside>
     </div>

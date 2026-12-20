@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus, Pencil, Trash2, Check, X, Lock } from 'lucide-react';
 import { DeviceIcon, RoomIcon, StateBadge, Modal } from '../ui.jsx';
 import { SchedulesCard } from '../components/Schedules.jsx';
+import { useLanguage } from '../i18n.jsx';
 
 const POLICIES = [
   ['KEEP', 'Keep running'],
@@ -20,6 +21,7 @@ const TYPES = [
 ];
 
 function RoomCard({ room, run }) {
+  const { t } = useLanguage();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(room.name);
   const save = async () => {
@@ -33,21 +35,21 @@ function RoomCard({ room, run }) {
       ) : (
         <div className="room-card-text">
           <strong>{room.name}</strong>
-          <span className="muted small">{room.deviceCount} device{room.deviceCount === 1 ? '' : 's'}</span>
+          <span className="muted small">{room.deviceCount} {t(room.deviceCount === 1 ? 'device' : 'devices')}</span>
         </div>
       )}
       <div className="row-actions">
         {editing ? (
           <>
-            <button className="icon-btn" onClick={save} title="Save"><Check size={16} /></button>
-            <button className="icon-btn" onClick={() => { setEditing(false); setName(room.name); }} title="Cancel"><X size={16} /></button>
+            <button className="icon-btn" onClick={save} title={t('Save')}><Check size={16} /></button>
+            <button className="icon-btn" onClick={() => { setEditing(false); setName(room.name); }} title={t('Cancel')}><X size={16} /></button>
           </>
         ) : (
           <>
-            <button className="icon-btn" onClick={() => setEditing(true)} title="Rename"><Pencil size={15} /></button>
+            <button className="icon-btn" onClick={() => setEditing(true)} title={t('Rename')}><Pencil size={15} /></button>
             <button
               className="icon-btn danger"
-              title={room.deviceCount ? 'Move or delete its devices first' : 'Delete room'}
+              title={t(room.deviceCount ? 'Move or delete its devices first' : 'Delete room')}
               onClick={() => run('DELETE', `/api/rooms/${room.id}`, null, 'Room deleted')}
             >
               <Trash2 size={15} />
@@ -60,6 +62,7 @@ function RoomCard({ room, run }) {
 }
 
 function DeviceForm({ initial, rooms, onSubmit, onCancel, submitLabel, powerLocked }) {
+  const { t } = useLanguage();
   const [f, setF] = useState(initial);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
@@ -76,19 +79,19 @@ function DeviceForm({ initial, rooms, onSubmit, onCancel, submitLabel, powerLock
         });
       }}
     >
-      <label className="span2">Name<input value={f.name} onChange={set('name')} required autoFocus /></label>
-      <label>Room
+      <label className="span2">{t('Name')}<input value={f.name} onChange={set('name')} required autoFocus /></label>
+      <label>{t('Room')}
         <select value={f.roomId} onChange={set('roomId')}>
           {rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </select>
       </label>
-      <label>Type
+      <label>{t('Type')}
         <select value={f.type} onChange={set('type')}>
-          {TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {TYPES.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
         </select>
       </label>
       <label>
-        <span className="label-row">Power (W) {powerLocked && <Lock size={12} />}</span>
+        <span className="label-row">{t('Power (W)')} {powerLocked && <Lock size={12} />}</span>
         <input type="number" min="1" value={f.power} onChange={set('power')} />
       </label>
       <label>Priority
@@ -98,29 +101,30 @@ function DeviceForm({ initial, rooms, onSubmit, onCancel, submitLabel, powerLock
           ))}
         </div>
       </label>
-      <label>Away policy
+      <label>{t('Away policy')}
         <select value={f.awayPolicy} onChange={set('awayPolicy')}>
-          {POLICIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {POLICIES.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
         </select>
       </label>
       <label>
-        <span className="label-row">Reduced power (W) {powerLocked && <Lock size={12} />}</span>
-        <input type="number" min="1" placeholder="None" value={f.ecoPower ?? ''} onChange={set('ecoPower')} />
+        <span className="label-row">{t('Reduced power (W)')} {powerLocked && <Lock size={12} />}</span>
+        <input type="number" min="1" placeholder={t('None')} value={f.ecoPower ?? ''} onChange={set('ecoPower')} />
       </label>
-      <label>Job length (min)
-        <input type="number" min="1" placeholder="Continuous" value={f.jobMinutes ?? ''} onChange={set('jobMinutes')} />
+      <label>{t('Job length (min)')}
+        <input type="number" min="1" placeholder={t('Continuous')} value={f.jobMinutes ?? ''} onChange={set('jobMinutes')} />
       </label>
-      {powerLocked && <p className="note span2"><Lock size={12} /> Power can only be changed while the device is OFF (R9).</p>}
-      <p className="muted small span2">Priority 1 is the highest. When power is freed, waiting devices start in priority order. Reduced power (optional, R11): if full power does not fit, the device runs at this lower level instead of waiting.</p>
+      {powerLocked && <p className="note span2"><Lock size={12} /> {t('Power can only be changed while the device is OFF (R9).')}</p>}
+      <p className="muted small span2">{t('Priority 1 is the highest. When power is freed, waiting devices start in priority order. Reduced power (optional, R11): if full power does not fit, the device runs at this lower level instead of waiting.')}</p>
       <div className="form-actions span2">
-        <button className="btn ghost" type="button" onClick={onCancel}>Cancel</button>
-        <button className="btn primary" type="submit">{submitLabel}</button>
+        <button className="btn ghost" type="button" onClick={onCancel}>{t('Cancel')}</button>
+        <button className="btn primary" type="submit">{t(submitLabel)}</button>
       </div>
     </form>
   );
 }
 
 export default function ConfigPage({ state, run }) {
+  const { t } = useLanguage();
   const [roomName, setRoomName] = useState('');
   const [editing, setEditing] = useState(null); // device id or 'new'
   const editDevice = editing && editing !== 'new' ? state.devices.find((d) => d.id === editing) : null;
@@ -129,8 +133,8 @@ export default function ConfigPage({ state, run }) {
     <>
       <section className="card">
         <header className="card-head">
-          <span className="card-title">Rooms</span>
-          <span className="muted small">{state.rooms.length} rooms</span>
+          <span className="card-title">{t('Rooms')}</span>
+          <span className="muted small">{state.rooms.length} {t('rooms')}</span>
         </header>
         <div className="room-cards">
           {state.rooms.map((r) => <RoomCard key={r.id} room={r} run={run} />)}
@@ -138,27 +142,27 @@ export default function ConfigPage({ state, run }) {
             className="room-card add"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (await run('POST', '/api/rooms', { name: roomName }, 'Room added')) setRoomName('');
+              if (await run('POST', '/api/rooms', { name: roomName }, t('Room added'))) setRoomName('');
             }}
           >
-            <input placeholder="New room…" value={roomName} onChange={(e) => setRoomName(e.target.value)} />
-            <button className="icon-btn solid" type="submit" title="Add room"><Plus size={16} /></button>
+            <input placeholder={t('New room…')} value={roomName} onChange={(e) => setRoomName(e.target.value)} />
+            <button className="icon-btn solid" type="submit" title={t('Add room')}><Plus size={16} /></button>
           </form>
         </div>
-        <p className="muted small">A room can be deleted only when it has no devices.</p>
+        <p className="muted small">{t('A room can be deleted only when it has no devices.')}</p>
       </section>
 
       <section className="card">
         <header className="card-head">
-          <span className="card-title">Devices <span className="count">{state.devices.length}</span></span>
+          <span className="card-title">{t('Devices')} <span className="count">{state.devices.length}</span></span>
           <button className="btn primary" onClick={() => setEditing('new')} disabled={!state.rooms.length}>
-            <Plus size={14} /> Add device
+            <Plus size={14} /> {t('Add device')}
           </button>
         </header>
         <div className="table-wrap">
           <table className="dev-table stack-table">
             <thead>
-              <tr><th>Device</th><th>Room</th><th>Power</th><th>Reduced</th><th>Priority</th><th>Away policy</th><th>Job</th><th>State</th><th /></tr>
+              <tr><th>{t('Device')}</th><th>{t('Room')}</th><th>{t('Power')}</th><th>{t('Reduced')}</th><th>{t('Priority')}</th><th>{t('Away policy')}</th><th>{t('Job')}</th><th>{t('State')}</th><th /></tr>
             </thead>
             <tbody>
               {state.devices.map((d) => (
@@ -169,20 +173,20 @@ export default function ConfigPage({ state, run }) {
                       {d.name}
                     </span>
                   </td>
-                  <td data-label="Room">{d.roomName}</td>
-                  <td className="mono" data-label="Power">{d.power} W</td>
-                  <td className="mono" data-label="Reduced">{d.ecoPower ? `${d.ecoPower} W` : <span className="muted">—</span>}</td>
-                  <td data-label="Priority"><span className={`prio p${d.priority}`}>P{d.priority}</span></td>
-                  <td className="small" data-label="Away policy">{POLICIES.find(([v]) => v === d.awayPolicy)?.[1]}</td>
-                  <td data-label="Job">{d.jobMinutes ? `${d.jobMinutes} min` : <span className="muted">—</span>}</td>
-                  <td data-label="State"><StateBadge state={d.state} /></td>
+                  <td data-label={t('Room')}>{d.roomName}</td>
+                  <td className="mono" data-label={t('Power')}>{d.power} W</td>
+                  <td className="mono" data-label={t('Reduced')}>{d.ecoPower ? `${d.ecoPower} W` : <span className="muted">—</span>}</td>
+                  <td data-label={t('Priority')}><span className={`prio p${d.priority}`}>P{d.priority}</span></td>
+                  <td className="small" data-label={t('Away policy')}>{t(POLICIES.find(([v]) => v === d.awayPolicy)?.[1])}</td>
+                  <td data-label={t('Job')}>{d.jobMinutes ? `${d.jobMinutes} ${t('min')}` : <span className="muted">—</span>}</td>
+                  <td data-label={t('State')}><StateBadge state={d.state} /></td>
                   <td className="cell-actions">
                     <div className="row-actions">
-                      <button className="icon-btn" title="Edit" onClick={() => setEditing(d.id)}><Pencil size={15} /></button>
+                      <button className="icon-btn" title={t('Edit')} onClick={() => setEditing(d.id)}><Pencil size={15} /></button>
                       <button
                         className="icon-btn danger"
-                        title="Delete"
-                        onClick={() => window.confirm(`Delete ${d.name}?`) && run('DELETE', `/api/devices/${d.id}`, null, 'Device deleted')}
+                        title={t('Delete')}
+                        onClick={() => window.confirm(t('Delete {name}?', { name: t(d.name) })) && run('DELETE', `/api/devices/${d.id}`, null, t('Device deleted'))}
                       >
                         <Trash2 size={15} />
                       </button>
@@ -202,27 +206,27 @@ export default function ConfigPage({ state, run }) {
           <DeviceForm
             initial={{ name: '', roomId: state.rooms[0]?.id ?? '', type: 'other', power: 100, ecoPower: '', priority: 3, awayPolicy: 'TURN_OFF', jobMinutes: '' }}
             rooms={state.rooms}
-            submitLabel="Create device"
+            submitLabel={t('Create device')}
             onCancel={() => setEditing(null)}
             onSubmit={async (body) => {
-              if (await run('POST', '/api/devices', body, 'Device added')) setEditing(null);
+              if (await run('POST', '/api/devices', body, t('Device added'))) setEditing(null);
             }}
           />
         </Modal>
       )}
       {editDevice && (
-        <Modal title={`Edit ${editDevice.name}`} onClose={() => setEditing(null)}>
+        <Modal title={`${t('Edit')} ${t(editDevice.name)}`} onClose={() => setEditing(null)}>
           <DeviceForm
             initial={{ ...editDevice, jobMinutes: editDevice.jobMinutes ?? '', ecoPower: editDevice.ecoPower ?? '' }}
             rooms={state.rooms}
-            submitLabel="Save changes"
+            submitLabel={t('Save changes')}
             powerLocked={editDevice.state !== 'OFF'}
             onCancel={() => setEditing(null)}
             onSubmit={async ({ name, roomId, type, power, ecoPower, priority, awayPolicy, jobMinutes }) => {
               const body = { name, roomId, type, priority, awayPolicy, jobMinutes };
               if (power !== editDevice.power) body.power = power;
               if (ecoPower !== editDevice.ecoPower) body.ecoPower = ecoPower;
-              if (await run('PUT', `/api/devices/${editDevice.id}`, body, 'Device saved')) setEditing(null);
+              if (await run('PUT', `/api/devices/${editDevice.id}`, body, t('Device saved'))) setEditing(null);
             }}
           />
         </Modal>

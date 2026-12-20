@@ -55,6 +55,7 @@ The **Away & Return Home Assistant** is a web-based simulation that manages thes
 | Feature | Where | Rules |
 | --- | --- | --- |
 | Dashboard: mode, power meter, climate, return plan, rooms and devices, waiting queue, upcoming schedules, live activity | Dashboard | all |
+| Compact power usage meter in the fixed top bar on narrow screens | All pages | R7 |
 | Power-over-time chart with the limit, the 80% line and event markers | Dashboard | R4, R7, R12 |
 | Occupancy modes: Leave Home, Return Home (Shower first / Cool first), Arrived | Dashboard, Testing Panel | R1, R5, R8 |
 | Power limit with a waiting queue; no device starts if it would exceed the limit | everywhere | R4 |
@@ -68,6 +69,8 @@ The **Away & Return Home Assistant** is a web-based simulation that manages thes
 | Event log of every decision and its reason; filter, search, CSV export | Event Log | all |
 | Rules page: R1–R12, which ones are acting now, and the scenarios that verify them | Rules | all |
 | Testing Panel: self-check, preset scenarios, clock control, temperatures, power limit, faults, reset | Testing Panel | all |
+| Gemini AI Assistant: Traditional Chinese status queries and device, mode, power, temperature, schedule and demand-response commands; sequential timed device runs with automatic shutoff; context-aware follow-up answers; collapsible running-device attributes and priority queue sidebar with timed-job progress; Agent online/offline status; preview before execution | AI Assistant | supported actions use existing rules |
+| English (default) and Traditional Chinese interface toggle; language preference is saved without resetting the current page or Assistant conversation, and Assistant replies follow the user's message language | Sidebar / top bar | all |
 
 ### 1.4 Scope
 
@@ -301,8 +304,9 @@ Every transition goes through a rule: starting always passes the power check (R4
 | Method & path | Body | Purpose |
 | --- | --- | --- |
 | GET `/api/state` |  | Full system state |
+| GET `/api/assistant/status` · POST `/api/assistant/interpret` | interpret: `{ text }` | Check Gemini configuration · convert natural language into a validated action preview (does not execute it) |
 | POST `/api/mode/leave` · `/return` · `/arrive` | return: `{ preference: "shower" or "cool" }` | Leave Home (R1), Return Home (R5), Arrived (R8) |
-| POST `/api/devices/:id/on` · `/off` |  | Manual control (R4, R11) |
+| POST `/api/devices/:id/on` · `/off` | on: optional `{ minutes, afterDeviceId }` | Manual control (R4, R11); timed on-runs can wait for a prior device to finish and automatically shut off after the requested simulated minutes |
 | POST / PUT / DELETE `/api/devices[/:id]` | device fields | Device configuration (R9) |
 | POST / PUT / DELETE `/api/rooms[/:id]` | `{ name }` | Room configuration |
 | POST / PUT / DELETE `/api/schedules[/:id]` | `{ deviceId, at, action, enabled }` | Schedules (R10) |
@@ -876,7 +880,7 @@ Two commands start everything: `npm install`, then `npm start`. The web app and 
 
 - **Node.js 20 or newer** (tested with Node 24), which includes npm. Check with `node --version`.
 - A modern browser (Chrome, Edge, Firefox or Safari).
-- Internet access only for `npm install`.
+- Internet access for `npm install`; the optional AI Assistant also needs access to the Gemini API.
 
 ### 5.2 Install and start
 
@@ -891,6 +895,15 @@ Two commands start everything: `npm install`, then `npm start`. The web app and 
    ```bash
    npm start
    ```
+
+   To enable the AI Assistant, set `GEMINI_API_KEY` in the server process environment before starting it. In PowerShell:
+
+   ```powershell
+   $env:GEMINI_API_KEY="your Gemini API key"
+   npm start
+   ```
+
+   The key stays on the server and is never sent to the browser. The AI Assistant sends the user's instruction and the current household/device state to the Gemini API. It only proposes supported actions; the user must review and confirm each proposal, and the existing rule engine validates the operation. Optionally set `GEMINI_MODEL` (default: `gemini-3.5-flash-lite`; uses minimal thinking).
 
    The terminal prints `Smart Home server running at http://localhost:3000`.
 4. Open **http://localhost:3000** in the browser.

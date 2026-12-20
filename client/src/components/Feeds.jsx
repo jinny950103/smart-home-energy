@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ListOrdered, Activity, Check } from 'lucide-react';
 import { DeviceIcon, LogIcon, minNeed } from '../ui.jsx';
+import { useLanguage } from '../i18n.jsx';
 
 const LEAVE_MS = 1400;
 const LEFT_AS = {
@@ -30,17 +31,18 @@ function useLeaving(queue) {
 }
 
 export function QueuePanel({ state, onSelect }) {
+  const { t } = useLanguage();
   const byId = Object.fromEntries(state.devices.map((d) => [d.id, d]));
   const leaving = useLeaving(state.queue).filter((id) => byId[id]);
   const busy = state.queue.length > 0 || leaving.length > 0;
   return (
     <section className={`card queue-panel ${busy ? 'has-items' : 'is-empty'}`}>
       <header className="card-head">
-        <span className="card-title"><ListOrdered size={16} /> Waiting queue</span>
+        <span className="card-title"><ListOrdered size={16} /> {t('Waiting queue')}</span>
         <span key={state.queue.length} className={`pill count-pop ${state.queue.length ? 'pill-warn' : ''}`}>{state.queue.length}</span>
       </header>
       {!busy ? (
-        <p className="muted small empty queue-empty">No device is waiting for power.</p>
+        <p className="muted small empty queue-empty">{t('No device is waiting for power.')}</p>
       ) : (
         <ol className="queue">
           {state.queue.map((id, i) => {
@@ -54,7 +56,7 @@ export function QueuePanel({ state, onSelect }) {
                 <div className="queue-info">
                   <strong>{d.name}</strong>
                   <span className="muted small">
-                    needs {need} W{d.ecoPower ? ' (eco)' : ''} · P{d.priority} · {short > 0 ? `${short} W short` : 'fits now'}
+                    {t('needs {need} W', { need })}{d.ecoPower ? ` (${t('eco')})` : ''} · P{d.priority} · {short > 0 ? `${short} W ${t('short')}` : t('fits now')}
                   </span>
                   <div className="bar thin">
                     <div className="bar-fill amber" style={{ width: `${Math.min(100, (Math.max(0, state.available) / need) * 100)}%` }} />
@@ -99,10 +101,11 @@ export function FeedItem({ entry: l }) {
 }
 
 export function ActivityFeed({ log, limit = 14, title = 'Live activity' }) {
+  const { t } = useLanguage();
   return (
     <section className="card plain activity">
       <header className="card-head">
-        <span className="card-title"><Activity size={16} /> {title}</span>
+        <span className="card-title"><Activity size={16} /> {t(title)}</span>
       </header>
       <ul className="feed">
         {log.slice(0, limit).map((l) => <FeedItem key={l.id} entry={l} />)}
