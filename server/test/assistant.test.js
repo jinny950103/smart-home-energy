@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AssistantError, interpretRequest, normalizeActions } from '../assistant.js';
+import { AssistantError, assistantStatus, interpretRequest, normalizeActions } from '../assistant.js';
 
 const state = {
   mode: 'HOME',
@@ -88,19 +88,42 @@ test('previews separate timed device runs as auto-off actions', async () => {
   }
 });
 
-test('does not call Gemini without a server-side API key', async () => {
+test('requires a non-empty API key', async () => {
   await assert.rejects(interpretRequest('開啟冷氣', state, { apiKey: '' }), {
+    name: 'AssistantError',
+    status: 503,
+  });
+  await assert.rejects(interpretRequest('開啟冷氣', state, { apiKey: '   ' }), {
     name: 'AssistantError',
     status: 503,
   });
 });
 
-test('uses the server-side key and returns a validated preview without executing it', async () => {
+test('assistant status reports configuration without exposing the server key', () => {
+  const previousKey = process.env.GEMINI_API_KEY;
+  const previousModel = process.env.GEMINI_MODEL;
+  process.env.GEMINI_API_KEY = 'server-secret-test-key';
+  process.env.GEMINI_MODEL = 'gemini-test-model';
+
+  try {
+    const status = assistantStatus();
+    assert.deepEqual(status, { configured: true, model: 'gemini-test-model' });
+    assert.equal(JSON.stringify(status).includes('server-secret-test-key'), false);
+  } finally {
+    if (previousKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previousKey;
+    if (previousModel === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = previousModel;
+  }
+});
+
+test('uses the request API key for a validated preview without exposing it in the request URL or prompt', async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
     assert.equal(String(url).includes('test-key'), false);
     assert.equal(options.headers['x-goog-api-key'], 'test-key');
     const request = JSON.parse(options.body);
+    assert.equal(JSON.stringify(request).includes('test-key'), false);
     assert.equal(request.generationConfig.responseMimeType, 'application/json');
     assert.equal(request.generationConfig.thinkingConfig.thinkingLevel, 'low');
     assert.deepEqual(request.contents.slice(0, 2).map((item) => item.role), ['user', 'model']);
@@ -126,6 +149,30 @@ test('uses the server-side key and returns a validated preview without executing
     });
     assert.equal(result.reply, '準備開啟冷氣。');
     assert.equal(result.actions[0].path, '/api/devices/ac/on');
+    assert.equal(JSON.stringify(result).includes('test-key'), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('redacts a user API key from Gemini error details', async () => {
+  const originalFetch = globalThis.fetch;
+  const apiKey = 'user-provided-test-key';
+  globalThis.fetch = async () => new Response(
+    JSON.stringify({ error: { message: `Invalid key ${apiKey}` } }),
+    { status: 400 },
+  );
+
+  try {
+    await assert.rejects(
+      interpretRequest('現在是什麼模式？', state, { apiKey }),
+      (error) => {
+        assert.ok(error instanceof AssistantError);
+        assert.equal(error.message.includes(apiKey), false);
+        assert.match(error.message, /\[redacted\]/);
+        return true;
+      },
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, LoaderCircle, ListOrdered, Send, Sparkles, X } from 'lucide-react';
+import { AlertCircle, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, KeyRound, LoaderCircle, ListOrdered, Send, Sparkles, X } from 'lucide-react';
 import { getJSON } from '../api.js';
 import { useLanguage } from '../i18n.jsx';
 
@@ -10,11 +10,11 @@ const EXAMPLES = [
   '目前家裡用電和溫度如何？',
 ];
 
-async function interpret(text, history) {
+async function interpret(text, history, apiKey) {
   const response = await fetch('/api/assistant/interpret', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, history }),
+    body: JSON.stringify({ text, history, ...(apiKey ? { apiKey } : {}) }),
   });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data?.ok) throw new Error(data?.error ?? `Request failed (${response.status})`);
@@ -203,7 +203,9 @@ function CommandPreview({ actions, status, onApprove, onCancel, disabled }) {
 
 export default function AssistantPage({ state, run }) {
   const { language, t } = useLanguage();
-  const [configured, setConfigured] = useState(null);
+  const [serverConfigured, setServerConfigured] = useState(null);
+  const [apiKey, setApiKey] = useState('');
+  const [keyInput, setKeyInput] = useState('');
   const [agentOnline, setAgentOnline] = useState(null);
   const [setupError, setSetupError] = useState('');
   const [input, setInput] = useState('');
@@ -218,11 +220,11 @@ export default function AssistantPage({ state, run }) {
   useEffect(() => {
     getJSON('/api/assistant/status')
       .then((status) => {
-        setConfigured(status.configured);
-        setAgentOnline(status.configured);
+        setServerConfigured(status.configured);
+        setAgentOnline((online) => Boolean(online || status.configured));
       })
       .catch((error) => {
-        setConfigured(false);
+        setServerConfigured(false);
         setAgentOnline(false);
         setSetupError(error.message);
       });
@@ -244,7 +246,7 @@ export default function AssistantPage({ state, run }) {
     setInput('');
     setBusy(true);
     try {
-      const result = await interpret(text, history);
+      const result = await interpret(text, history, apiKey);
       setAgentOnline(true);
       setMessages((items) => [...items, {
         id: ++nextId.current,
@@ -260,6 +262,8 @@ export default function AssistantPage({ state, run }) {
       setBusy(false);
     }
   };
+
+  const assistantAvailable = serverConfigured === true || Boolean(apiKey);
 
   const updateMessage = (id, patch) => setMessages((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item));
 
@@ -293,12 +297,61 @@ export default function AssistantPage({ state, run }) {
       </section>
 
       {setupError && <div className="assistant-notice error"><AlertCircle size={17} /> {t('無法讀取 Gemini 設定：')}{setupError}</div>}
-      {configured === false && !setupError && (
-        <div className="assistant-notice">
-          <CircleHelp size={17} />
-          {t('請在啟動伺服器前設定環境變數')} <code>GEMINI_API_KEY</code>，{t('然後重新啟動。金鑰只由伺服器保管，不會傳到瀏覽器。')}
+      <form
+        className="assistant-key-setup card"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const nextKey = keyInput.trim();
+          if (!nextKey) return;
+          setApiKey(nextKey);
+          setKeyInput('');
+          setAgentOnline(true);
+          setSetupError('');
+        }}
+      >
+        <div className="assistant-key-copy">
+          <strong><KeyRound size={16} /> {t('Gemini API key')}</strong>
+          <span className="muted small">
+            {serverConfigured
+              ? t('A server key is available. You can optionally use your own key for this page session.')
+              : apiKey
+                ? t('Your key is active for this page session.')
+                : t('Enter your own Gemini API key to use the Assistant.')}
+          </span>
+          <span className="muted small">{t('Your key is sent to this app server for Gemini requests, is not saved, and is cleared when you leave this page or reload. Only enter it on a server you trust, over HTTPS.')}</span>
         </div>
-      )}
+        <div className="assistant-key-controls">
+          <input
+            type="password"
+            autoComplete="off"
+            spellCheck="false"
+            value={keyInput}
+            onChange={(event) => setKeyInput(event.target.value)}
+            placeholder={t('Paste your Gemini API key')}
+            aria-label={t('Gemini API key')}
+            disabled={busy}
+          />
+          <button className="btn sm" type="submit" disabled={!keyInput.trim() || busy}>
+            {t(apiKey ? 'Replace key' : 'Use key')}
+          </button>
+          {apiKey && (
+            <button
+              className="btn ghost sm"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setApiKey('');
+                setAgentOnline(Boolean(serverConfigured));
+              }}
+            >
+              {t('Forget my key')}
+            </button>
+          )}
+          <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">
+            {t('Get a Gemini API key')}
+          </a>
+        </div>
+      </form>
 
       <div className={`assistant-layout ${sidebarCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'}`}>
       <section className="assistant-chat card" aria-label={t('AI 助理對話')}>
@@ -310,7 +363,7 @@ export default function AssistantPage({ state, run }) {
               <span className="muted">{t('你可以直接輸入需求，也可以試試：')}</span>
               <div className="assistant-examples">
                 {EXAMPLES.map((example) => (
-                  <button className="chip" key={example} onClick={() => ask(language === 'en' ? t(example) : example)} disabled={busy || configured !== true}>
+                  <button className="chip" key={example} onClick={() => ask(language === 'en' ? t(example) : example)} disabled={busy || !assistantAvailable}>
                     {t(example)}
                   </button>
                 ))}
@@ -352,9 +405,9 @@ export default function AssistantPage({ state, run }) {
             aria-label={t('輸入智慧家庭指令')}
             maxLength={1000}
             rows={2}
-            disabled={busy || configured !== true}
+            disabled={busy || !assistantAvailable}
           />
-          <button className="btn primary assistant-send" type="submit" disabled={!input.trim() || busy || configured !== true} aria-label={t('送出指令')}>
+          <button className="btn primary assistant-send" type="submit" disabled={!input.trim() || busy || !assistantAvailable} aria-label={t('送出指令')}>
             {busy ? <LoaderCircle size={17} className="spin" /> : <Send size={17} />}
           </button>
           <span className="assistant-disclaimer">

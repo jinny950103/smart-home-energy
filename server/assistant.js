@@ -259,7 +259,10 @@ export async function interpretRequest(text, state, {
 } = {}) {
   if (typeof text !== 'string' || !text.trim()) throw new AssistantError('請輸入想執行的指令。');
   if (text.length > 1000) throw new AssistantError('指令最多 1000 個字元。');
-  if (!apiKey) throw new AssistantError('尚未設定 Gemini API 金鑰。請在啟動伺服器前設定 GEMINI_API_KEY。', 503);
+  if (typeof apiKey !== 'string' || !apiKey.trim()) {
+    throw new AssistantError('請輸入 Gemini API 金鑰，或在伺服器設定 GEMINI_API_KEY。', 503);
+  }
+  const requestApiKey = apiKey.trim();
   if (!/^[A-Za-z0-9._-]+$/.test(model)) throw new AssistantError('GEMINI_MODEL 設定格式無效。', 500);
   const conversation = normalizeHistory(history);
   const preference = clarifiedReturnPreference(text.trim(), conversation);
@@ -279,7 +282,7 @@ export async function interpretRequest(text, state, {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const request = {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': requestApiKey },
     signal: AbortSignal.timeout(30000),
     body: JSON.stringify({
       systemInstruction: {
@@ -336,6 +339,7 @@ export async function interpretRequest(text, state, {
       const errorPayload = await response.json();
       if (typeof errorPayload.error?.message === 'string') {
         detail = errorPayload.error.message.replace(/AIza[0-9A-Za-z_-]{20,}/g, '[redacted]').slice(0, 300);
+        detail = detail.split(requestApiKey).join('[redacted]');
       }
     } catch {
       // The HTTP status still identifies the failure when Google returns a non-JSON response.

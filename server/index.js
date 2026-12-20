@@ -45,7 +45,10 @@ app.get('/api/state', (req, res) => res.json(engine.getState()));
 app.get('/api/assistant/status', (req, res) => res.json(assistantStatus()));
 app.post('/api/assistant/interpret', async (req, res) => {
   try {
-    const result = await interpretRequest(req.body?.text, engine.getState(), { history: req.body?.history });
+    const result = await interpretRequest(req.body?.text, engine.getState(), {
+      apiKey: req.body?.apiKey,
+      history: req.body?.history,
+    });
     res.json({ ok: true, ...result });
   } catch (err) {
     if (err instanceof AssistantError) {
