@@ -70,6 +70,7 @@ The **Away & Return Home Assistant** is a web-based simulation that manages thes
 | Rules page: R1–R12, which ones are acting now, and the scenarios that verify them | Rules | all |
 | Testing Panel: self-check, preset scenarios, clock control, temperatures, power limit, faults, reset | Testing Panel | all |
 | Gemini AI Assistant: Traditional Chinese status queries and device, mode, power, temperature, schedule and demand-response commands; sequential timed device runs with automatic shutoff; context-aware follow-up answers; collapsible running-device attributes and priority queue sidebar with timed-job progress; Agent online/offline status; preview before execution | AI Assistant | supported actions use existing rules |
+| Bring your own Gemini API key: enter a key in the Assistant, which is held in page memory and cleared when leaving or reloading; an optional server key remains available as a default | AI Assistant | user key is sent to the app server for Gemini requests; use only with a trusted server |
 | English (default) and Traditional Chinese interface toggle; language preference is saved without resetting the current page or Assistant conversation, and Assistant replies follow the user's message language | Sidebar / top bar | all |
 
 ### 1.4 Scope
@@ -304,7 +305,7 @@ Every transition goes through a rule: starting always passes the power check (R4
 | Method & path | Body | Purpose |
 | --- | --- | --- |
 | GET `/api/state` |  | Full system state |
-| GET `/api/assistant/status` · POST `/api/assistant/interpret` | interpret: `{ text }` | Check Gemini configuration · convert natural language into a validated action preview (does not execute it) |
+| GET `/api/assistant/status` · POST `/api/assistant/interpret` | interpret: `{ text, history?, apiKey? }` | Check server Gemini configuration · convert natural language into a validated action preview (does not execute it); an optional user key is used for this request only |
 | POST `/api/mode/leave` · `/return` · `/arrive` | return: `{ preference: "shower" or "cool" }` | Leave Home (R1), Return Home (R5), Arrived (R8) |
 | POST `/api/devices/:id/on` · `/off` | on: optional `{ minutes, afterDeviceId }` | Manual control (R4, R11); timed on-runs can wait for a prior device to finish and automatically shut off after the requested simulated minutes |
 | POST / PUT / DELETE `/api/devices[/:id]` | device fields | Device configuration (R9) |
@@ -904,6 +905,8 @@ Two commands start everything: `npm install`, then `npm start`. The web app and 
    ```
 
    The key stays on the server and is never sent to the browser. The AI Assistant sends the user's instruction and the current household/device state to the Gemini API. It only proposes supported actions; the user must review and confirm each proposal, and the existing rule engine validates the operation. Optionally set `GEMINI_MODEL` (default: `gemini-3.5-flash-lite`; uses minimal thinking).
+
+   Alternatively, users can enter their own Gemini API key in the AI Assistant. A personal key is kept only in the page's memory, sent to this app's server for each Gemini request, and cleared when the user leaves the Assistant page or reloads. It is not written to browser storage or saved by the app. Only enter a personal key when running the app locally or when you trust the server operator; a hosted server receives the key to make the Gemini request. A personal key takes precedence over the optional server key for that request.
 
    The terminal prints `Smart Home server running at http://localhost:3000`.
 4. Open **http://localhost:3000** in the browser.

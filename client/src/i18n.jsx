@@ -462,6 +462,16 @@ const ZH = {
   'no': '否',
   'accepted': '已接受',
   'rejected': '已拒絕',
+  'Gemini API key': 'Gemini API 金鑰',
+  'A server key is available. You can optionally use your own key for this page session.': '伺服器已有預設金鑰；你也可以在本頁工作階段改用自己的金鑰。',
+  'Your key is active for this page session.': '目前使用你的金鑰，離開本頁或重新整理後即清除。',
+  'Enter your own Gemini API key to use the Assistant.': '請輸入自己的 Gemini API 金鑰以使用 AI 助理。',
+  'Your key is sent to this app server for Gemini requests, is not saved, and is cleared when you leave this page or reload. Only enter it on a server you trust, over HTTPS.': '你的金鑰會送至此應用程式的伺服器以呼叫 Gemini，不會被保存，離開本頁或重新整理後即清除。請只透過 HTTPS 在信任的伺服器輸入金鑰。',
+  'Paste your Gemini API key': '貼上 Gemini API 金鑰',
+  'Replace key': '更換金鑰',
+  'Use key': '使用金鑰',
+  'Forget my key': '清除我的金鑰',
+  'Get a Gemini API key': '取得 Gemini API 金鑰',
 };
 
 const EN = {
@@ -617,6 +627,16 @@ const EN = {
   'Agent 已連線': 'Agent online',
   'Agent 未連線': 'Agent offline',
   '目前用電': 'Current power',
+  'Gemini API 金鑰': 'Gemini API key',
+  '伺服器已有預設金鑰；你也可以在本頁工作階段改用自己的金鑰。': 'A server key is available. You can optionally use your own key for this page session.',
+  '目前使用你的金鑰，離開本頁或重新整理後即清除。': 'Your key is active for this page session.',
+  '請輸入自己的 Gemini API 金鑰以使用 AI 助理。': 'Enter your own Gemini API key to use the Assistant.',
+  '你的金鑰會送至此應用程式的伺服器以呼叫 Gemini，不會被保存，離開本頁或重新整理後即清除。請只透過 HTTPS 在信任的伺服器輸入金鑰。': 'Your key is sent to this app server for Gemini requests, is not saved, and is cleared when you leave this page or reload. Only enter it on a server you trust, over HTTPS.',
+  '貼上 Gemini API 金鑰': 'Paste your Gemini API key',
+  '更換金鑰': 'Replace key',
+  '使用金鑰': 'Use key',
+  '清除我的金鑰': 'Forget my key',
+  '取得 Gemini API 金鑰': 'Get a Gemini API key',
 };
 
 export function LanguageProvider({ children }) {
